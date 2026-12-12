@@ -43,7 +43,22 @@
         max-width: 100% !important;
       }
     }
-  </style>
+  
+/* ===== ISP BLUE THEME ===== */
+.bg-red-600{background-color:#0b5ed7!important}
+.hover\:bg-red-700:hover,.bg-red-700{background-color:#0848a8!important}
+.bg-red-600\/90{background-color:rgba(11,94,215,.9)!important}
+.hover\:bg-red-600:hover{background-color:#0b5ed7!important}
+.tracking-wider.text-red-600{color:#0b5ed7!important}
+.tracking-wider.bg-red-50{background-color:#e8f0ff!important}
+.focus\:ring-red-600:focus{--tw-ring-color:#0b5ed7!important}
+.focus\:border-red-600:focus{border-color:#0b5ed7!important}
+.to-red-950{--tw-gradient-to:#0a2a5e!important}
+aside#sidebar{background:linear-gradient(180deg,#06172e 0%,#0a2547 100%)!important}
+header.lg\:hidden{background:#06172e!important}
+body{background-color:#eef3fa}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
   <!-- ================= LOGIN SCREEN ================= -->
@@ -191,6 +206,12 @@
             <div id="kpiNetProfit" class="text-2xl font-black text-slate-900 mt-1.5 num">₹0</div>
             <div id="kpiTowersDevices" class="text-xs text-slate-500 mt-1 num">0 Towers | 0 Devices</div>
           </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Subscribers Status</h3><div class="relative h-64"><canvas id="chStatus"></canvas></div></div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Customers by Plan</h3><div class="relative h-64"><canvas id="chPlan"></canvas></div></div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Sales vs Purchase vs Expense (last 6 months)</h3><div class="relative h-64"><canvas id="chMonthly"></canvas></div></div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Customers by Tower</h3><div class="relative h-64"><canvas id="chTower"></canvas></div></div>
         </div>
         <!-- ================= DASHBOARD: COMPLAINTS & FAULTS SUMMARY + LIVE LIST ================= -->
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
@@ -1605,6 +1626,7 @@ body.embedded #loginScreen{min-height:60vh}
   .kv{grid-template-columns:110px 1fr}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>
 </head>
 <body class="embedded">
 
@@ -1646,6 +1668,12 @@ body.embedded #loginScreen{min-height:60vh}
           <button class="btn" id="btnBlank"><i class="fa-solid fa-print"></i> Print Blank Form</button>
         </div>
         <div class="stats" id="stats"></div>
+        <div class="dash-grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">
+          <div class="panel"><h3>Status</h3><div class="pb" style="height:230px"><canvas id="ch_status"></canvas></div></div>
+          <div class="panel"><h3>Connection type</h3><div class="pb" style="height:230px"><canvas id="ch_conn"></canvas></div></div>
+          <div class="panel"><h3>Plans</h3><div class="pb" style="height:230px"><canvas id="ch_plan"></canvas></div></div>
+          <div class="panel"><h3>Applications (last 6 months)</h3><div class="pb" style="height:230px"><canvas id="ch_month"></canvas></div></div>
+        </div>
         <div class="dash-grid">
           <div class="panel"><h3>Recent applications <button class="btn sm" data-go="customers">View all</button></h3><div id="recent"></div></div>
           <div class="panel"><h3>Breakdown</h3><div class="pb" id="breakdown"></div></div>
@@ -1659,6 +1687,16 @@ body.embedded #loginScreen{min-height:60vh}
           <span class="badge Pending" id="editBadge" hidden>Editing saved record</span>
         </div>
         <div class="form-sheet">
+          <div class="sec">
+            <div class="st"><h4>Customer select</h4><p>Customers tab से चुनें, या नीचे manually भरें</p></div>
+            <div class="grid2">
+              <div class="fld"><label>Customer चुनें <small>(सारी details अपने-आप भर जाएंगी)</small></label>
+                <select id="f_pick"><option value="">— Manual entry / नया ग्राहक —</option></select></div>
+              <div class="fld"><label>या नाम टाइप करें <small>(suggestion list से चुनें)</small></label>
+                <input type="text" id="f_search" list="f_custlist" placeholder="Customer का नाम टाइप करें"><datalist id="f_custlist"></datalist></div>
+            </div>
+          </div>
+
           <div class="sec">
             <div class="st"><h4>Application</h4><p>तारीख एवं कस्टमर आईडी</p></div>
             <div class="grid3">
@@ -1676,6 +1714,7 @@ body.embedded #loginScreen{min-height:60vh}
               <div class="fld"><label>पिता का नाम</label><input type="text" id="f_father"></div>
               <div class="fld"><label>मोबाइल नंबर (10 digit) *</label><input type="tel" id="f_phone" maxlength="10" inputmode="numeric" placeholder="0000000000"></div>
               <div class="fld"><label>ईमेल (Email)</label><input type="email" id="f_email"></div>
+              <div class="fld"><label>आधार / ID नंबर</label><input type="text" id="f_aadno" maxlength="20"></div>
               <div class="fld span2"><label>पूरा पता</label><textarea id="f_address" rows="2"></textarea></div>
             </div>
           </div>
@@ -2043,7 +2082,7 @@ $('#f_phone').oninput = e => e.target.value = e.target.value.replace(/\D/g, '').
 
 function newForm() {
   resetF();
-  ['f_custid', 'f_name', 'f_father', 'f_phone', 'f_email', 'f_address', 'f_speed', 'f_price', 'f_install', 'f_router', 'f_cpe', 'f_remarks'].forEach(i => $('#' + i).value = '');
+  ['f_custid', 'f_name', 'f_father', 'f_phone', 'f_email', 'f_address', 'f_speed', 'f_price', 'f_install', 'f_router', 'f_cpe', 'f_remarks', 'f_aadno'].forEach(i => $('#' + i).value = '');
   $('#f_date').value = today(); $('#f_status').value = 'Active'; $('#f_agree').checked = false; document.querySelectorAll('input[name=kyc]').forEach(x => x.checked = false);
   $$('input[name=conn]').forEach(r => r.checked = false);
   fillPlanSelect(''); $('#f_plan').value = '';
@@ -2059,7 +2098,7 @@ async function setForm(rec) {
   set('f_name', rec.name); set('f_father', rec.father_name); set('f_phone', rec.phone); set('f_email', rec.email); set('f_address', rec.address);
   fillPlanSelect(rec.plan_name || '');
   set('f_speed', rec.speed); set('f_price', rec.monthly_price); set('f_install', rec.install_charge);
-  set('f_router', rec.router_mac); set('f_cpe', rec.cpe_mac); set('f_remarks', rec.remarks);
+  set('f_aadno', rec.aadhaar_no); set('f_router', rec.router_mac); set('f_cpe', rec.cpe_mac); set('f_remarks', rec.remarks);
   $('#f_agree').checked = !!rec.agreed;
   { const ks = (rec.kyc_docs || '').split(','); document.querySelectorAll('input[name=kyc]').forEach(x => x.checked = ks.includes(x.value)); }
   $$('input[name=conn]').forEach(r => r.checked = r.value === rec.conn_type);
@@ -2077,7 +2116,7 @@ function collectForm() {
     name: g('f_name'), father_name: g('f_father'), phone: g('f_phone'), email: g('f_email'), address: g('f_address'),
     conn_type: ($('input[name=conn]:checked') || {}).value || '', plan_name: $('#f_plan').value, speed: g('f_speed'),
     monthly_price: g('f_price'), install_charge: g('f_install'), router_mac: g('f_router'), cpe_mac: g('f_cpe'),
-    remarks: g('f_remarks'), agreed: $('#f_agree').checked,
+    remarks: g('f_remarks'), aadhaar_no: g('f_aadno'), agreed: $('#f_agree').checked,
     kyc_docs: Array.from(document.querySelectorAll('input[name=kyc]:checked')).map(x => x.value).join(','),
     photoUrl: F.photoUrl, aadUrl: F.aadUrl, aadType: F.aadType
   };
@@ -2139,7 +2178,7 @@ async function saveForm() {
       id, form_date: rec.form_date, customer_id: rec.customer_id || null, status: rec.status, name: rec.name, father_name: rec.father_name || null,
       phone: rec.phone, email: rec.email || null, address: rec.address || null, conn_type: rec.conn_type || null, plan_name: rec.plan_name || null,
       speed: rec.speed || null, monthly_price: num(rec.monthly_price), install_charge: num(rec.install_charge), router_mac: rec.router_mac || null,
-      cpe_mac: rec.cpe_mac || null, remarks: rec.remarks || null, agreed: rec.agreed, kyc_docs: rec.kyc_docs || null
+      cpe_mac: rec.cpe_mac || null, remarks: rec.remarks || null, aadhaar_no: rec.aadhaar_no || null, agreed: rec.agreed, kyc_docs: rec.kyc_docs || null
     };
     // photo
     if (F.photoBlob) { payload.photo_path = `${id}/photo.jpg`; await uploadFile('customer-docs', payload.photo_path, F.photoBlob, 'image/jpeg'); }
@@ -2216,7 +2255,7 @@ function docHTML(r) {
     <table class="d-tbl">${CG}
       ${tr('कस्टमर आईडी:', r.customer_id, 'मोबाइल नंबर:', r.phone)}
       ${tr('नाम:', r.name, 'पिता का नाम:', r.father_name)}
-      ${tr('ईमेल:', r.email, 'आधार / ID नंबर:', '')}
+      ${tr('ईमेल:', r.email, 'आधार / ID नंबर:', r.aadhaar_no)}
       ${trf('पूरा पता:', T(r.address))}
     </table>
 
@@ -2449,6 +2488,15 @@ async function loadDashboard() {
   const by = (key) => { const m = {}; rows.forEach(r => { const k = r[key] || 'Other'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
   const bars = (arr, cls) => arr.map(([k, v]) => `<div class="bar-row"><div class="t"><span>${esc(k)}</span><b>${v}</b></div><div class="bar ${cls}"><i style="width:${rows.length ? v / rows.length * 100 : 0}%"></i></div></div>`).join('') || '<div class="muted">No data</div>';
   $('#breakdown').innerHTML = '<div class="muted" style="margin-bottom:8px">By connection</div>' + bars(by('conn_type'), 'o') + '<div class="muted" style="margin:16px 0 8px">By plan</div>' + bars(by('plan_name'), '');
+  if (window.Chart) {
+    window.__ch = window.__ch || {};
+    const pal = ['#0b5ed7', '#06b6d4', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#64748b'];
+    const mk = (id, cfg) => { const el = document.getElementById(id); if (!el) return; if (window.__ch[id]) window.__ch[id].destroy(); window.__ch[id] = new Chart(el, cfg); };
+    const dn = (id, arr) => mk(id, { type: 'doughnut', data: { labels: arr.map(a => a[0]), datasets: [{ data: arr.map(a => a[1]), backgroundColor: pal, borderWidth: 2 }] }, options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } } });
+    dn('ch_status', by('status')); dn('ch_conn', by('conn_type')); dn('ch_plan', by('plan_name').slice(0, 6));
+    const mons = []; const d0 = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); mons.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+    mk('ch_month', { type: 'bar', data: { labels: mons, datasets: [{ label: 'New applications', data: mons.map(m => rows.filter(r => (r.form_date || '').startsWith(m)).length), backgroundColor: '#0b5ed7', borderRadius: 6 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  }
 }
 
 /* =====================================================================
@@ -2549,6 +2597,27 @@ $('#btnPw').onclick = async e => {
   if (error) return toast(error.message, 'err');
   $('#s_pw1').value = $('#s_pw2').value = ''; toast('Password changed');
 };
+
+/* ---- main app ke customers se select ---- */
+function mainCustomers() { try { return (parent.__getMainCustomers && parent.__getMainCustomers()) || []; } catch (e) { return []; } }
+function fillPick() {
+  const cs = mainCustomers();
+  $('#f_pick').innerHTML = '<option value="">— Manual entry / नया ग्राहक —</option>' + cs.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.phone || '')}</option>`).join('');
+  $('#f_custlist').innerHTML = cs.map(c => `<option value="${esc(c.name)}">${esc(c.phone || '')}</option>`).join('');
+}
+function applyCust(c) {
+  if (!c) return;
+  const set = (i, v) => { if (v != null && String(v).trim() !== '') $('#' + i).value = v; };
+  set('f_custid', c.pppoe_username); set('f_name', c.name);
+  set('f_phone', String(c.phone || '').replace(/\D/g, '').slice(-10));
+  set('f_address', [c.address, c.district, c.pin_code ? 'PIN: ' + c.pin_code : ''].map(x => (x || '').trim()).filter(Boolean).join(', '));
+  set('f_aadno', c.aadhaar_number); set('f_price', c.amount_paid || c.plan_price);
+  if (c.plan_name) { fillPlanSelect(c.plan_name); $('#f_plan').value = c.plan_name; const m = String(c.plan_name).match(/(\d+)\s*mbps/i); if (m) set('f_speed', m[1] + ' Mbps'); }
+  $('#f_pick').value = c.id; toast('Customer ki details bhar di gayi — baaki aap manually bharein');
+}
+$('#f_pick').onchange = () => applyCust(mainCustomers().find(c => String(c.id) === $('#f_pick').value));
+$('#f_search').oninput = () => { const v = $('#f_search').value.trim().toLowerCase(); const c = v && mainCustomers().find(x => (x.name || '').toLowerCase() === v); if (c) { applyCust(c); $('#f_search').value = ''; } };
+const _nf = newForm; newForm = function () { _nf(); fillPick(); };
 
 boot();
 <\/script>
@@ -2693,6 +2762,32 @@ boot();
       const base = round2((amt * 100) / (100 + r));
       const gst = round2(amt - base);
       return { base, gst, total: round2(amt), rate: r, mode: "INCLUSIVE" };
+    }
+    window.__getMainCustomers = () => state.customers;
+    function renderDashCharts() {
+      if (!window.Chart) return;
+      const C = window.__ch = window.__ch || {};
+      const mk = (id, cfg) => { const el = document.getElementById(id); if (!el) return; if (C[id]) C[id].destroy(); C[id] = new Chart(el, cfg); };
+      const pal = ["#0b5ed7", "#06b6d4", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#64748b"];
+      const cnt = (arr, fn) => { const o = {}; arr.forEach(x => { const k = fn(x) || "Other"; o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+      let ex = 0, soon = 0, ok = 0;
+      state.customers.forEach(c => { const d = daysUntil(c.expiry_date); if (d < 0) ex++; else if (d <= 3) soon++; else ok++; });
+      const donut = (id, labels, data, colors) => mk(id, { type: "doughnut", data: { labels, datasets: [{ data, backgroundColor: colors || pal, borderWidth: 2 }] }, options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "right", labels: { boxWidth: 10, font: { size: 11 } } } } } });
+      donut("chStatus", ["Active", "Expiring ≤3d", "Expired"], [ok, soon, ex], ["#10b981", "#f59e0b", "#ef4444"]);
+      let pl = cnt(state.customers, c => c.plan_name); if (pl.length > 6) pl = [...pl.slice(0, 6), ["Other", pl.slice(6).reduce((s, x) => s + x[1], 0)]];
+      donut("chPlan", pl.map(x => x[0]), pl.map(x => x[1]));
+      const mons = []; const d0 = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); mons.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
+      const S = {}, P = {}, E = {}; mons.forEach(k => { S[k] = 0; P[k] = 0; E[k] = 0; });
+      state.transactions.forEach(tx => { const k = String(tx.date || "").slice(0, 7); if (!(k in S)) return; const kind = classifyTransaction(tx), a = Number(tx.amount || 0); if (kind === "SALES") S[k] += a; else if (kind === "PURCHASE") P[k] += a; else E[k] += a; });
+      mk("chMonthly", { type: "bar", data: { labels: mons, datasets: [
+        { label: "Sales", data: mons.map(k => round2(S[k])), backgroundColor: "#10b981", borderRadius: 5 },
+        { label: "Purchase", data: mons.map(k => round2(P[k])), backgroundColor: "#0b5ed7", borderRadius: 5 },
+        { label: "Expense", data: mons.map(k => round2(E[k])), backgroundColor: "#f59e0b", borderRadius: 5 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 10 } } }, scales: { y: { beginAtZero: true } } } });
+      const tn = {}; state.towers.forEach(t => tn[t.id] = t.name);
+      const tw = cnt(state.customers, c => tn[c.tower_id] || "No Tower").slice(0, 8);
+      mk("chTower", { type: "bar", data: { labels: tw.map(x => x[0]), datasets: [{ label: "Customers", data: tw.map(x => x[1]), backgroundColor: "#06b6d4", borderRadius: 5 }] },
+        options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } } });
     }
     function formatFullCustomerAddress(c) {
       return [c.address, c.district, c.pin_code ? `PIN: ${c.pin_code}` : ""]
@@ -3303,6 +3398,7 @@ boot();
       netEl.className = `text-2xl font-black mt-1.5 num ${netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`;
       document.getElementById("kpiTowersDevices").textContent = `${state.towers.length} Towers | ${state.devices.length} Devices`;
       renderDashboardComplaintsSection();
+      try { renderDashCharts(); } catch (e) { console.error(e); }
       const tbody = document.getElementById("dashExpiringBody");
       if (!expiringSoonList.length) {
         tbody.innerHTML = `<tr><td colspan="5" class="py-5 text-center text-slate-400">No customers expiring soon or expired.</td></tr>`;

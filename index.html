@@ -1532,7 +1532,12 @@ table.tbl{width:100%;border-collapse:collapse;min-width:820px}
 .d-mid .cc{font-size:9.5px;margin-top:5px}
 .d-photo{width:28mm;height:34mm;justify-self:end;border:1px solid #444;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9px;color:#777;overflow:hidden;background:#fff}
 .d-photo img{width:100%;height:100%;object-fit:cover}
-.d-sec{background:#e8eefb;color:var(--blue);font-weight:700;font-size:11.5px;padding:3px 8px;margin:7px 0 4px;border-left:3px solid var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-sec{background:#0b4fb3;color:#fff;font-weight:700;font-size:12px;padding:4px 9px;margin:7px 0 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}
+.d-tbl td{border:1px solid #8ea3c9;padding:2.5px 6px;vertical-align:middle;height:5.6mm;word-break:break-word}
+.d-tbl .tl{background:#eef3fc;font-weight:700}
+.d-tbl .tv{font-weight:400}
+.d-terms{margin-top:4px}
 .d-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px}
 .d-grid .full{grid-column:span 2}
 .dr{display:flex;gap:6px;align-items:flex-end;border-bottom:1px dotted #777;min-height:17px;padding-bottom:1px}
@@ -1542,15 +1547,15 @@ table.tbl{width:100%;border-collapse:collapse;min-width:820px}
 .d-terms b.h{display:block;color:var(--blue);border-bottom:1px solid #bbb;font-size:11px;margin-bottom:3px}
 .d-terms ol{margin:0;padding-left:14px;font-size:var(--tfs,8.6px);line-height:1.28;text-align:justify}
 .d-terms li{margin-bottom:1.5px}
-.d-kyc{font-size:9.3px;margin-top:3px}
+.d-kyc{font-size:9.4px;margin-top:6px;border:1px solid #8ea3c9;background:#f3f7ff;padding:4px 7px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .d-decl{border:1px solid #e0b43c;background:#fff8e1;padding:5px 8px;font-size:10.5px;margin-top:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .d-foot{margin-top:auto;padding-top:8px}
 .d-sigs{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
 .d-sig{width:62mm;text-align:center;font-size:10px;font-weight:600}
-.d-sig .area{height:24mm;position:relative;border-bottom:1px solid #000;margin-bottom:3px}
-.d-sig .area img{position:absolute;mix-blend-mode:multiply}
-.d-sig .area .sg{height:15mm;max-width:40mm;object-fit:contain;left:50%;bottom:2mm;transform:translateX(-30%)}
-.d-sig .area .st{height:22mm;width:22mm;object-fit:contain;left:6mm;bottom:1mm;opacity:.92}
+.d-sig .area{height:22mm;display:flex;align-items:flex-end;justify-content:center;gap:3mm;border-bottom:1px solid #000;margin-bottom:3px;padding-bottom:1mm}
+.d-sig .area img{position:static;mix-blend-mode:multiply}
+.d-sig .area .st{height:19mm;width:19mm;object-fit:contain}
+.d-sig .area .sg{height:13mm;max-width:38mm;object-fit:contain}
 .d-sig small{display:block;font-weight:400;color:#444;margin-top:2px}
 .d-end{text-align:center;font-size:9px;color:#555;border-top:1px solid #ccc;margin-top:8px;padding-top:4px}
 .d-aad{align-items:center}
@@ -1709,6 +1714,15 @@ body.embedded #loginScreen{min-height:60vh}
                 <div class="docbtns" id="bt_aad"></div>
                 <input type="file" id="in_aad" accept="image/*,application/pdf" hidden>
               </div>
+              <div class="docbox" style="grid-column:1/-1">
+                <h5><i class="fa-solid fa-square-check"></i> संलग्न KYC दस्तावेज़ (DoT भारत सरकार मानदंड) <small class="muted">— ग्राहक ने जो दिया उस पर tick करें</small></h5>
+                <div style="display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px">
+                  <label style="cursor:pointer"><input type="checkbox" name="kyc" value="aadhaar"> आधार कार्ड</label>
+                  <label style="cursor:pointer"><input type="checkbox" name="kyc" value="pan"> पैन कार्ड</label>
+                  <label style="cursor:pointer"><input type="checkbox" name="kyc" value="dl"> ड्राइविंग लाइसेंस / वोटर ID</label>
+                  <label style="cursor:pointer"><input type="checkbox" name="kyc" value="photo"> पासपोर्ट साइज फोटो (स्व-सत्यापित)</label>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1759,7 +1773,7 @@ body.embedded #loginScreen{min-height:60vh}
               <div class="fld"><label>Email</label><input type="email" id="s_email"></div>
               <div class="fld"><label>Customer care no.</label><input type="text" id="s_care"></div>
               <div class="fld"><label>Form title</label><input type="text" id="s_title"></div>
-              <div class="fld"><label>App No prefix</label><input type="text" id="s_prefix" maxlength="8"></div>
+              <div class="fld"><label>App No prefix <small class="muted">(fix hissa, e.g. SZ-1324 → SZ-132401, 132402 … aage badhta rahega)</small></label><input type="text" id="s_prefix" maxlength="24" placeholder="SZ-1324"></div>
             </div>
           </div>
           <div class="sec">
@@ -2030,7 +2044,7 @@ $('#f_phone').oninput = e => e.target.value = e.target.value.replace(/\D/g, '').
 function newForm() {
   resetF();
   ['f_custid', 'f_name', 'f_father', 'f_phone', 'f_email', 'f_address', 'f_speed', 'f_price', 'f_install', 'f_router', 'f_cpe', 'f_remarks'].forEach(i => $('#' + i).value = '');
-  $('#f_date').value = today(); $('#f_status').value = 'Active'; $('#f_agree').checked = false;
+  $('#f_date').value = today(); $('#f_status').value = 'Active'; $('#f_agree').checked = false; document.querySelectorAll('input[name=kyc]').forEach(x => x.checked = false);
   $$('input[name=conn]').forEach(r => r.checked = false);
   fillPlanSelect(''); $('#f_plan').value = '';
   $('#f_appno_show').textContent = 'Auto on save'; $('#editBadge').hidden = true;
@@ -2047,6 +2061,7 @@ async function setForm(rec) {
   set('f_speed', rec.speed); set('f_price', rec.monthly_price); set('f_install', rec.install_charge);
   set('f_router', rec.router_mac); set('f_cpe', rec.cpe_mac); set('f_remarks', rec.remarks);
   $('#f_agree').checked = !!rec.agreed;
+  { const ks = (rec.kyc_docs || '').split(','); document.querySelectorAll('input[name=kyc]').forEach(x => x.checked = ks.includes(x.value)); }
   $$('input[name=conn]').forEach(r => r.checked = r.value === rec.conn_type);
   $('#f_appno_show').textContent = rec.app_no || ''; $('#editBadge').hidden = false;
   $('#btnSave').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update';
@@ -2063,6 +2078,7 @@ function collectForm() {
     conn_type: ($('input[name=conn]:checked') || {}).value || '', plan_name: $('#f_plan').value, speed: g('f_speed'),
     monthly_price: g('f_price'), install_charge: g('f_install'), router_mac: g('f_router'), cpe_mac: g('f_cpe'),
     remarks: g('f_remarks'), agreed: $('#f_agree').checked,
+    kyc_docs: Array.from(document.querySelectorAll('input[name=kyc]:checked')).map(x => x.value).join(','),
     photoUrl: F.photoUrl, aadUrl: F.aadUrl, aadType: F.aadType
   };
 }
@@ -2123,7 +2139,7 @@ async function saveForm() {
       id, form_date: rec.form_date, customer_id: rec.customer_id || null, status: rec.status, name: rec.name, father_name: rec.father_name || null,
       phone: rec.phone, email: rec.email || null, address: rec.address || null, conn_type: rec.conn_type || null, plan_name: rec.plan_name || null,
       speed: rec.speed || null, monthly_price: num(rec.monthly_price), install_charge: num(rec.install_charge), router_mac: rec.router_mac || null,
-      cpe_mac: rec.cpe_mac || null, remarks: rec.remarks || null, agreed: rec.agreed
+      cpe_mac: rec.cpe_mac || null, remarks: rec.remarks || null, agreed: rec.agreed, kyc_docs: rec.kyc_docs || null
     };
     // photo
     if (F.photoBlob) { payload.photo_path = `${id}/photo.jpg`; await uploadFile('customer-docs', payload.photo_path, F.photoBlob, 'image/jpeg'); }
@@ -2166,6 +2182,12 @@ function termsList(txt) {
 }
 function docHTML(r) {
   const c = state.company, A = state.assets;
+  const T = v => esc(v) || '&nbsp;';
+  const tr = (l1, v1, l2, v2) => `<tr><td class="tl">${l1}</td><td class="tv">${T(v1)}</td><td class="tl">${l2}</td><td class="tv">${T(v2)}</td></tr>`;
+  const trf = (l, html) => `<tr><td class="tl">${l}</td><td class="tv" colspan="3">${html}</td></tr>`;
+  const CG = '<colgroup><col style="width:17%"><col style="width:33%"><col style="width:17%"><col style="width:33%"></colgroup>';
+  const ks = (r.kyc_docs || '').split(',');
+  const kk = (k, t) => `${ks.includes(k) ? '☑' : '☐'} ${t}`;
   const row = (l, v, cls = '') => `<div class="dr ${cls}"><span class="dl">${l}</span><span class="dv">${esc(v) || '&nbsp;'}</span></div>`;
   const contact_unused = [c.gstin ? `GSTIN: ${esc(c.gstin)}` : '', c.mobile ? `Mob: ${esc(c.mobile)}` : '', c.email ? `Email: ${esc(c.email)}` : ''].filter(Boolean).join(' &nbsp;|&nbsp; ');
   const addr1 = c.address_line1 || '', addr2 = c.address_line2 || '';
@@ -2185,28 +2207,28 @@ function docHTML(r) {
         <h1>${esc(c.form_title || 'Customer Service Form')}</h1>
         <div class="app">App No: ${esc(r.app_no) || '—'}</div>
         ${c.customer_care ? `<div class="cc">Customer Care: ${esc(c.customer_care)}</div>` : ''}
-        <div class="cc">Date: <b>${fmtDate(r.form_date)}</b></div>
+        <div class="cc">Date: ${fmtDate(r.form_date)}</div>
       </div>
       <div class="d-photo">${r.photoUrl ? `<img src="${r.photoUrl}" alt="">` : 'AFFIX<br>PHOTO'}</div>
     </div>
 
     <div class="d-sec">1. ग्राहक का विवरण (Customer Details)</div>
-    <div class="d-grid">
-      ${row('कस्टमर आईडी:', r.customer_id)}${row('मोबाइल नंबर:', r.phone)}
-      ${row('नाम:', r.name)}${row('पिता का नाम:', r.father_name)}
-      ${row('ईमेल:', r.email)}${row('आधार / ID नंबर:', '')}
-      ${row('पूरा पता:', r.address, 'full')}
-    </div>
+    <table class="d-tbl">${CG}
+      ${tr('कस्टमर आईडी:', r.customer_id, 'मोबाइल नंबर:', r.phone)}
+      ${tr('नाम:', r.name, 'पिता का नाम:', r.father_name)}
+      ${tr('ईमेल:', r.email, 'आधार / ID नंबर:', '')}
+      ${trf('पूरा पता:', T(r.address))}
+    </table>
 
     <div class="d-sec">2. कनेक्शन का विवरण (Plan &amp; Technical Details)</div>
-    <div class="d-grid">
-      <div class="dr full"><span class="dl">कनेक्शन टाइप:</span><span class="dv">${fiber} Fiber Optics &nbsp;&nbsp;&nbsp; ${wl} Wireless</span></div>
-      ${row('प्लान का नाम:', r.plan_name)}${row('स्पीड:', r.speed)}
-      ${row('मासिक शुल्क:', price)}${row('इंस्टालेशन शुल्क:', inst)}
-      ${row('Router MAC:', r.router_mac)}${row('CPE MAC:', r.cpe_mac)}
-      ${row('Comment / नोट:', r.remarks, 'full')}
-    </div>
-    <div class="d-kyc"><b>संलग्न KYC दस्तावेज़ (DoT भारत सरकार मानदंड):</b> ${r.aadhaar_path || r.aadUrl ? '☑' : '☐'} आधार कार्ड &nbsp; ☐ पैन कार्ड &nbsp; ☐ ड्राइविंग लाइसेंस / वोटर ID &nbsp; ${r.photo_path || r.photoUrl ? '☑' : '☐'} पासपोर्टसाइज फोटो (स्व-सत्यापित)</div>
+    <table class="d-tbl">${CG}
+      ${trf('कनेक्शन टाइप:', `${fiber} <b>Fiber Optics</b> &nbsp;&nbsp;&nbsp;&nbsp; ${wl} <b>Wireless (AirFiber / Radio)</b>`)}
+      ${tr('प्लान का नाम:', r.plan_name, 'स्पीड:', r.speed)}
+      ${tr('मासिक शुल्क:', price, 'इंस्टालेशन शुल्क:', inst)}
+      ${tr('Router MAC:', r.router_mac, 'CPE MAC:', r.cpe_mac)}
+      ${trf('Comment / नोट:', T(r.remarks))}
+    </table>
+    <div class="d-kyc"><b>संलग्न KYC दस्तावेज़ (DoT भारत सरकार मानदंड):</b> &nbsp; ${kk('aadhaar', 'आधार कार्ड')} &nbsp;&nbsp; ${kk('pan', 'पैन कार्ड')} &nbsp;&nbsp; ${kk('dl', 'ड्राइविंग लाइसेंस / वोटर ID')} &nbsp;&nbsp; ${kk('photo', 'पासपोर्ट साइज फोटो (स्व-सत्यापित)')}</div>
 
     <div class="d-sec">3. नियम और शर्तें (Terms &amp; Conditions)</div>
     <div class="d-terms">

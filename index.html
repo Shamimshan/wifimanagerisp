@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shan WiFi — ISP Billing, Sales, Purchase & GST Suite</title>
+  <title>Login</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -47,48 +47,15 @@
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
   <!-- ================= LOGIN SCREEN ================= -->
-  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-red-950">
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-8 border border-slate-200">
-      <div class="flex items-center gap-3.5 mb-7">
-        <div class="w-12 h-12 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xl shadow-md">
-          SW
-        </div>
-        <div>
-          <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Shan WiFi Suite</h1>
-          <p class="text-xs text-slate-500 font-medium">ISP Billing, Sales & Purchase Ledger, GST & Network</p>
-        </div>
-      </div>
-      <form id="loginForm" class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Admin Email</label>
-          <input id="loginEmail" type="email" required placeholder="admin@shanwifi.com"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
-          <input id="loginPassword" type="password" required placeholder="••••••••"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600" />
-        </div>
-        <button type="submit" id="loginBtn"
-          class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition cursor-pointer shadow-sm">
-          Sign In to Admin Portal
-        </button>
-      </form>
-      <p id="loginError" class="mt-3 text-xs text-red-600 font-semibold hidden"></p>
-      <details class="mt-6 text-xs text-slate-500 border-t border-slate-200 pt-3.5">
-        <summary class="cursor-pointer font-semibold text-slate-700">Supabase Project Connection</summary>
-        <div class="mt-2.5 space-y-2">
-          <input id="cfgSupaUrl" type="text" placeholder="https://xxxx.supabase.co"
-            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-          <input id="cfgSupaKey" type="text" placeholder="Supabase anon public key"
-            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-          <button type="button" onclick="saveSupabaseConfig()"
-            class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
-            Save Connection
-          </button>
-        </div>
-      </details>
-    </div>
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-slate-950">
+    <form id="loginForm" class="w-full max-w-xs space-y-3" autocomplete="on">
+      <input id="loginEmail" type="text" required placeholder="Login ID" autocomplete="username" autocapitalize="off"
+        class="w-full px-4 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-600" />
+      <input id="loginPassword" type="password" required placeholder="Password" autocomplete="current-password"
+        class="w-full px-4 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-600" />
+      <button type="submit" id="loginBtn" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm cursor-pointer">Login</button>
+      <p id="loginError" class="text-xs text-red-500 font-semibold hidden text-center"></p>
+    </form>
   </div>
   <!-- ================= MAIN ADMIN APP ================= -->
   <div id="appShell" class="min-h-screen flex flex-col lg:flex-row hidden">
@@ -136,6 +103,9 @@
           </button>
           <button data-tab="invoices" onclick="switchTab('invoices')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
             <span>🧾</span> GST Invoice & Settings
+          </button>
+          <button data-tab="forms" onclick="switchTab('forms')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
+            <span>📝</span> Service Forms
           </button>
           <button data-tab="sms" onclick="switchTab('sms')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
             <span>📩</span> Bulk SMS & Manual SMS
@@ -323,494 +293,7 @@
           </div>
         </div>
         <form id="customerForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3.5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Customer Name *</label>
-              <input id="custName" type="text" required placeholder="Customer Name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">PPPoE ID</label>
-              <input id="custPppoe" type="text" placeholder="e.g. shan_user01" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mobile Number *</label>
-              <input id="custPhone" type="text" required placeholder="9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Aadhaar Number (Optional)</label>
-              <input id="custAadhaar" type="text" maxlength="14" placeholder="12-digit Aadhaar (Optional)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tower</label>
-              <select id="custTower" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
-                <option value="">Select Tower (Optional)</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Address / Village</label>
-              <input id="custAddress" type="text" placeholder="Village / Street / Area" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">District (Optional)</label>
-              <input id="custDistrict" type="text" placeholder="e.g. Maharajganj" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">PIN No. (Optional)</label>
-              <input id="custPin" type="text" maxlength="6" placeholder="e.g. 273301" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Registration Date (Optional)</label>
-              <input id="custRegDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Plan Name</label>
-              <input id="custPlan" type="text" placeholder="50 Mbps Monthly" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-emerald-700 mb-1">Paid by Customer (Sales ₹) *</label>
-              <input id="custPaid" oninput="updateCustFormCalc()" type="number" step="0.01" required placeholder="500" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/30 rounded-xl text-xs font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-red-700 mb-1">Recharge Amt (Purchase ₹) *</label>
-              <input id="custPrice" oninput="updateCustFormCalc()" type="number" step="0.01" required placeholder="260" class="w-full px-3 py-2 border border-red-300 bg-red-50/30 rounded-xl text-xs font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pending Due (₹)</label>
-              <input id="custDue" type="number" step="0.01" value="0" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">India GST %</label>
-              <select id="custGstRate" onchange="updateCustFormCalc()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
-                <option value="18" selected>18% GST</option>
-                <option value="0">0% GST</option>
-                <option value="0.25">0.25% GST</option>
-                <option value="3">3% GST</option>
-                <option value="5">5% GST</option>
-                <option value="12">12% GST</option>
-                <option value="28">28% GST</option>
-                <option value="40">40% GST</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">GST Mode</label>
-              <select id="custGstMode" onchange="updateCustFormCalc()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
-                <option value="INCLUSIVE" selected>With GST</option>
-                <option value="EXCLUSIVE">Without GST (+GST)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Start Date</label>
-              <input id="custStart" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Expiry Date *</label>
-              <input id="custExpiry" type="date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs num">
-            <div id="custLiveBreakdown" class="flex flex-wrap gap-x-5 gap-y-1 text-slate-700">
-              <span>Without GST: <b>₹0.00</b></span>
-              <span>GST (18%): <b>₹0.00</b></span>
-              <span class="text-emerald-700">Sales (Paid): <b>₹0.00</b></span>
-              <span class="text-red-700">Purchase (Recharge): <b>₹0.00</b></span>
-              <span class="text-slate-900 font-bold">Net Profit: <b>₹0.00</b></span>
-            </div>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
-              + Add Customer & Record Sales/Purchase
-            </button>
-          </div>
-        </form>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
-                <th class="py-3 px-3">Customer, PPPoE & Tower</th>
-                <th class="py-3 px-3">Phone, Aadhaar & Reg. Date</th>
-                <th class="py-3 px-3">Sales (Paid), Purchase (Recharge) & Profit</th>
-                <th class="py-3 px-3">GST Breakdown</th>
-                <th class="py-3 px-3">Expiry / Status</th>
-                <th class="py-3 px-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="customersTableBody" class="divide-y divide-slate-100 num"></tbody>
-          </table>
-        </div>
-      </section>
-      <!-- ================= TAB 4: SALES, PURCHASE & P&L ================= -->
-      <section id="tab-accounts" class="tab-panel hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div>
-            <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full mb-1">Complete Profit & Loss Ledger</span>
-            <h2 class="text-xl font-extrabold text-slate-900">Sales, Purchase, Expenses & Profit Statement</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Customer Paid = <b>Sales</b> | Customer Recharge = <b>Purchase</b> | Gross Profit = Sales − Purchase | Net Profit = Gross Profit − Other Expenses</p>
-          </div>
-          <div class="flex flex-wrap gap-2 items-center">
-            <select id="txTypeFilter" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold">
-              <option value="ALL">All Entries (Sales + Purchase + Exp)</option>
-              <option value="SALES">Sales Only (Customer Paid / Income)</option>
-              <option value="PURCHASE">Purchase Only (Recharge / Stock)</option>
-              <option value="EXPENSE">Other Operating Expenses Only</option>
-            </select>
-            <input id="pnlFrom" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
-            <span class="text-xs text-slate-400">to</span>
-            <input id="pnlTo" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
-          </div>
-        </div>
-        <!-- 4 KPI Cards for Sales, Purchase, Gross Profit & Net Profit -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 num">
-          <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
-            <div class="text-xs font-semibold text-emerald-700">Total Sales (Customer Paid + Income)</div>
-            <div id="pnlSales" class="text-2xl font-black text-emerald-600 mt-1.5">₹0</div>
-            <div id="pnlSalesBase" class="text-[11px] text-slate-500 mt-1">Without GST: ₹0 | Output GST: ₹0</div>
-          </div>
-          <div class="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-sm">
-            <div class="text-xs font-semibold text-amber-700">Total Purchase (Recharge Cost)</div>
-            <div id="pnlPurchase" class="text-2xl font-black text-amber-600 mt-1.5">₹0</div>
-            <div id="pnlGrossProfit" class="text-[11px] font-bold text-slate-700 mt-1">Gross Profit (Sales − Purchase): ₹0</div>
-          </div>
-          <div class="bg-white p-5 rounded-2xl border border-red-200/80 shadow-sm">
-            <div class="text-xs font-semibold text-red-700">Other Operating Expenses</div>
-            <div id="pnlOtherExp" class="text-2xl font-black text-red-600 mt-1.5">₹0</div>
-            <div id="pnlTotalInputGst" class="text-[11px] text-slate-500 mt-1">Total Input GST (Purchase+Exp): ₹0</div>
-          </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm">
-            <div class="text-xs font-semibold text-slate-600">Net Profit (Sales − Purchase − Exp)</div>
-            <div id="pnlNet" class="text-2xl font-black text-slate-900 mt-1.5">₹0</div>
-            <div id="pnlNetGst" class="text-[11px] text-blue-700 font-semibold mt-1">Net GST Liability: ₹0</div>
-          </div>
-        </div>
-        <!-- Manual Entry Form for Sales / Purchase / Operating Expense -->
-        <form id="txForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
-          <div class="text-xs font-bold text-slate-800">+ Add Manual Sales / Purchase / Expense Entry</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-            <select id="txType" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white font-bold">
-              <option value="Sales">Sales (+ Customer / Router Sale)</option>
-              <option value="Purchase" selected>Purchase (- Recharge / Stock Buy)</option>
-              <option value="Expense">Expense (- Tower Rent / Wire / Staff)</option>
-            </select>
-            <input id="txCategory" type="text" required placeholder="Category (e.g. Bulk Recharge / Tower Rent) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="txAmount" oninput="updateTxFormCalc()" type="number" step="0.01" required placeholder="Amount (₹) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <select id="txGstRate" onchange="updateTxFormCalc()" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
-              <option value="18" selected>18% GST</option>
-              <option value="0">0% GST (Exempt)</option>
-              <option value="0.25">0.25% GST</option>
-              <option value="3">3% GST</option>
-              <option value="5">5% GST</option>
-              <option value="12">12% GST</option>
-              <option value="28">28% GST</option>
-              <option value="40">40% GST</option>
-            </select>
-            <select id="txGstMode" onchange="updateTxFormCalc()" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
-              <option value="INCLUSIVE" selected>With GST (Included)</option>
-              <option value="EXCLUSIVE">Without GST (+GST Extra)</option>
-            </select>
-            <input id="txDate" type="date" required class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="txNote" type="text" placeholder="Note / Customer / Bill No." class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs num">
-            <div id="txLiveBreakdown" class="text-slate-700">
-              Without GST: <b>₹0.00</b> • GST (18%): <b>₹0.00</b> • With GST Total: <b>₹0.00</b>
-            </div>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
-              + Save Ledger Entry
-            </button>
-          </div>
-        </form>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
-                <th class="py-3 px-3">Date</th>
-                <th class="py-3 px-3">Ledger Type</th>
-                <th class="py-3 px-3">Category & Details</th>
-                <th class="py-3 px-3">Without GST</th>
-                <th class="py-3 px-3">GST % & Tax</th>
-                <th class="py-3 px-3">With GST Total</th>
-                <th class="py-3 px-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="txTableBody" class="divide-y divide-slate-100 num"></tbody>
-          </table>
-        </div>
-      </section>
-      <!-- ================= TAB 5: DEVICES & CAMERAS ================= -->
-      <section id="tab-devices" class="tab-panel hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div>
-            <h2 class="text-xl font-extrabold text-slate-900">Devices, Cameras, Serials, Login & SSID/PSK</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Track and transfer Sectors, PtP, Routers, ONUs & CCTV Cameras</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <input id="deviceSearch" oninput="renderDevices()" type="text" placeholder="Search serial, camera, MAC, SSID..."
-              class="px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs w-60" />
-            <select id="deviceTypeFilter" onchange="renderDevices()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs">
-              <option value="ALL">All Device Types</option>
-              <option value="Camera">Cameras Only</option>
-              <option value="Sector">Sectors</option>
-              <option value="PtP">PtP Links</option>
-              <option value="Router">Routers</option>
-              <option value="ONU">ONU / Fiber</option>
-              <option value="AP">Access Points</option>
-              <option value="Switch">Switch / NVR / PoE</option>
-            </select>
-          </div>
-        </div>
-        <form id="deviceForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <select id="devType" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
-              <option value="Sector">Sector</option>
-              <option value="PtP">PtP Link</option>
-              <option value="Camera">Camera (CCTV / IP)</option>
-              <option value="Router">Router</option>
-              <option value="ONU">ONU / Fiber</option>
-              <option value="AP">Access Point (AP)</option>
-              <option value="Switch">Switch / NVR / PoE</option>
-            </select>
-            <input id="devModel" type="text" required placeholder="Model (e.g. Imou Bullet 2E / LHG XL 5 ax) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="devSerial" type="text" required placeholder="Serial Number *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="devMac" type="text" placeholder="MAC Address" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="devIp" type="text" placeholder="IP Address (Optional)" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-            <input id="devUser" type="text" placeholder="Login ID / Username" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="devPass" type="text" placeholder="Login / Safety Code Password" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="devSsid" type="text" placeholder="SSID (Sector / PtP / Camera Wi-Fi)" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <input id="devWifiPass" type="text" placeholder="Wi-Fi / Wireless Password" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <select id="devTower" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
-              <option value="">Tower (If on Tower)</option>
-            </select>
-            <input id="devInstallDate" type="date" title="Install Date" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select id="devCustomer" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
-              <option value="">Customer / Shop (If at Customer)</option>
-            </select>
-            <input id="devNotes" type="text" placeholder="Notes (e.g. Gate View, North Sector, 12V DC)" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
-              + Save Device / Camera
-            </button>
-          </div>
-        </form>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
-                <th class="py-3 px-3">Device / Camera & Serial</th>
-                <th class="py-3 px-3">Location & Date</th>
-                <th class="py-3 px-3">Login ID / Pass</th>
-                <th class="py-3 px-3">SSID / Wi-Fi Pass</th>
-                <th class="py-3 px-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="devicesTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </section>
-      <!-- ================= TAB 6: COMPLAINTS ================= -->
-      <section id="tab-complaints" class="tab-panel hidden space-y-6">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <h2 class="text-xl font-extrabold text-slate-900">Complaints & Fault Log</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Track, edit, and resolve outages, cable cuts, and camera/device faults</p>
-        </div>
-        <form id="complaintForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3">
-          <input id="compTitle" type="text" required placeholder="Issue Title (e.g. Fiber Cut / Camera Offline) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-          <select id="compTower" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
-            <option value="">Select Tower (Optional)</option>
-          </select>
-          <input id="compDetails" type="text" placeholder="Details / Device / Customer info" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
-            + Log Complaint
-          </button>
-        </form>
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
-                <th class="py-3 px-3">Issue</th>
-                <th class="py-3 px-3">Tower / Details</th>
-                <th class="py-3 px-3">Date</th>
-                <th class="py-3 px-3">Status</th>
-                <th class="py-3 px-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="complaintsTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </section>
-      <!-- ================= TAB 7: GST INVOICE & COMPANY SETTINGS ================= -->
-      <section id="tab-invoices" class="tab-panel hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm no-print">
-          <div>
-            <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full mb-1">Tax Billing & Branding</span>
-            <h2 class="text-xl font-extrabold text-slate-900">GST Tax Invoice, PDF Print & Company Settings</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Configure logo, UPI QR code, signature, stamp & GSTIN, and generate printable/PDF GST receipts</p>
-          </div>
-          <div class="flex gap-2">
-            <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
-              🖨️ Print / Save PDF
-            </button>
-          </div>
-        </div>
-        <details id="companySettingsDetails" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm no-print">
-          <summary class="px-5 py-4 cursor-pointer font-bold text-sm text-slate-900 flex items-center justify-between">
-            <span>🏢 Company Profile, Logo, UPI QR, Signature & Stamp Settings</span>
-            <span class="text-[11px] font-medium text-slate-500">Click to open / close</span>
-          </summary>
-          <form id="companySettingsForm" class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4 text-xs">
-            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Company / Brand Name *</label>
-                <input id="setCompanyName" type="text" required value="Shan WiFi" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Tagline / Subtitle</label>
-                <input id="setTagline" type="text" placeholder="High-Speed Fiber & Wireless Broadband" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">GSTIN (15-digit)</label>
-                <input id="setGstin" type="text" placeholder="09ENXPS9608J1ZQ" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Invoice Prefix & Next #</label>
-                <div class="flex gap-2">
-                  <input id="setInvPrefix" type="text" value="SWF-" class="w-24 px-2.5 py-2 border border-slate-300 rounded-xl" />
-                  <input id="setInvNextNo" type="number" value="1001" class="flex-1 px-2.5 py-2 border border-slate-300 rounded-xl" />
-                </div>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Contact Phone</label>
-                <input id="setPhone" type="text" placeholder="6391224488" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Email Address</label>
-                <input id="setEmail" type="email" placeholder="billing@shanwifi.com" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">State & State Code</label>
-                <input id="setState" type="text" value="Uttar Pradesh (Code: 09)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-              </div>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Company Address *</label>
-                <textarea id="setAddress" rows="2" placeholder="Partawal Bazar, Maharajganj, Uttar Pradesh, India" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Bank / UPI Payment Details</label>
-                <textarea id="setBankDetails" rows="2" placeholder="A/C: ... | IFSC: ... | UPI: shanwifi@upi" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
-              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
-                <label class="block font-bold text-slate-700">1. Company Logo</label>
-                <input id="setLogoFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'logo_data', 'setLogoPreview')" class="text-[11px] w-full" />
-                <div class="flex items-center justify-between">
-                  <img id="setLogoPreview" src="" alt="Logo Preview" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
-                  <button type="button" onclick="clearAsset('logo_data', 'setLogoFile', 'setLogoPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
-                </div>
-              </div>
-              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
-                <label class="block font-bold text-slate-700">2. UPI Payment QR Code</label>
-                <input id="setQrFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'qr_code_data', 'setQrPreview')" class="text-[11px] w-full" />
-                <div class="flex items-center justify-between">
-                  <img id="setQrPreview" src="" alt="QR Preview" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
-                  <button type="button" onclick="clearAsset('qr_code_data', 'setQrFile', 'setQrPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
-                </div>
-              </div>
-              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
-                <label class="block font-bold text-slate-700">3. Authorized Signature</label>
-                <input id="setSignFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'signature_data', 'setSignPreview')" class="text-[11px] w-full" />
-                <div class="flex items-center justify-between">
-                  <img id="setSignPreview" src="" alt="Signature Preview" class="h-10 max-w-[96px] rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
-                  <button type="button" onclick="clearAsset('signature_data', 'setSignFile', 'setSignPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
-                </div>
-              </div>
-              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
-                <label class="block font-bold text-slate-700">4. Company Stamp / Seal</label>
-                <input id="setStampFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'stamp_data', 'setStampPreview')" class="text-[11px] w-full" />
-                <div class="flex items-center justify-between">
-                  <img id="setStampPreview" src="" alt="Stamp Preview" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
-                  <button type="button" onclick="clearAsset('stamp_data', 'setStampFile', 'setStampPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
-                </div>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Default Tax Split Type</label>
-                <select id="setTaxSplit" onchange="buildInvoiceFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
-                  <option value="INTRA" selected>CGST + SGST (Intra-State)</option>
-                  <option value="IGST">IGST (Inter-State)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Invoice Footer Note</label>
-                <input id="setFooterNote" type="text" value="Thank you for choosing Shan WiFi. Timely renewal ensures uninterrupted internet." class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-              </div>
-              <div class="flex justify-end">
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
-                  💾 Save Company & Invoice Settings
-                </button>
-              </div>
-            </div>
-          </form>
-        </details>
-        <!-- Invoice Builder Card -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 text-xs no-print">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-bold text-sm text-slate-900">1. Build GST Invoice</h3>
-            <div class="flex items-center gap-2">
-              <label class="font-semibold text-slate-600">Select Customer:</label>
-              <select id="invCustomerSelect" onchange="autofillInvoiceFromCustomer()" class="px-3 py-1.5 border border-slate-300 rounded-xl bg-white min-w-[220px]">
-                <option value="">-- Custom / Walk-in Billing --</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">Billed To Name *</label>
-              <input id="invCustName" oninput="buildInvoiceFromInputs()" type="text" placeholder="Customer Name" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">Customer Phone</label>
-              <input id="invCustPhone" oninput="buildInvoiceFromInputs()" type="text" placeholder="Phone Number" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">Customer Address</label>
-              <input id="invCustAddr" oninput="buildInvoiceFromInputs()" type="text" placeholder="Village / City / Address" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">Customer GSTIN (Optional)</label>
-              <input id="invCustGstin" oninput="buildInvoiceFromInputs()" type="text" placeholder="Optional GSTIN" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">Service / Plan Description</label>
-              <input id="invServiceDesc" oninput="buildInvoiceFromInputs()" type="text" value="Broadband Internet Service (Monthly)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">Invoice Amount (Paid ₹)</label>
-              <input id="invAmountPaid" oninput="buildInvoiceFromInputs()" type="number" step="0.01" value="599" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-600 mb-1">GST Slab %</label>
-              <select id="invGstRate" onchange="buildInvoiceFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold">
-                <option value="18" selected>18% GST</option>
-                <option value="0">0% GST (Exempt)</option>
-                <option value="0.25">0.25% GST</option>
-                <option value="3">3% GST</option>
-                <option value="5">5% GST</option>
-                <option value="12">12% GST</option>
-                <option value="28">28% GST</option>
-                <option value="40">40% GST</option>
-              </select>
-            </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1">GST Mode</label>
               <select id="invGstMode" onchange="buildInvoiceFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
@@ -819,9 +302,22 @@
               </select>
             </div>
             <div>
+              <label class="block font-semibold text-slate-600 mb-1">Default GST Slab (naye item ke liye)</label>
+              <select id="invGstRate" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold">
+                <option value="18" selected>18% GST</option><option value="0">0% GST (Exempt)</option><option value="0.25">0.25% GST</option><option value="3">3% GST</option><option value="5">5% GST</option><option value="12">12% GST</option><option value="28">28% GST</option><option value="40">40% GST</option>
+              </select>
+            </div>
+            <div>
               <label class="block font-semibold text-slate-600 mb-1">Invoice Date</label>
               <input id="invDate" onchange="buildInvoiceFromInputs()" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
             </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <div class="hidden md:grid grid-cols-12 gap-2 bg-slate-50 px-3 py-2 font-bold text-[11px] uppercase text-slate-600">
+              <div class="col-span-4">Item / Service</div><div class="col-span-1">Qty</div><div class="col-span-2">Rate ₹</div><div class="col-span-2">GST %</div><div class="col-span-2 text-right">Line Total</div><div class="col-span-1"></div>
+            </div>
+            <div id="invItemsBox" class="divide-y divide-slate-100"></div>
+            <div class="p-3 bg-slate-50/60"><button type="button" onclick="addInvItem()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">➕ Add Item</button></div>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
             <button type="button" onclick="saveInvoiceToCloud()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
@@ -872,22 +368,11 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="border-y border-slate-300 bg-slate-50 text-slate-700 uppercase text-[11px]">
-                  <th class="py-2.5 px-3">Description</th>
-                  <th class="py-2.5 px-3 text-right">Taxable (Without GST)</th>
-                  <th class="py-2.5 px-3 text-right">GST %</th>
-                  <th class="py-2.5 px-3 text-right">GST Tax</th>
-                  <th class="py-2.5 px-3 text-right">Total (With GST)</th>
+                  <th class="py-2.5 px-3">#</th><th class="py-2.5 px-3">Description</th><th class="py-2.5 px-3 text-right">Qty</th><th class="py-2.5 px-3 text-right">Rate</th>
+                  <th class="py-2.5 px-3 text-right">Taxable</th><th class="py-2.5 px-3 text-right">GST %</th><th class="py-2.5 px-3 text-right">GST Tax</th><th class="py-2.5 px-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr class="border-b border-slate-200">
-                  <td id="printDescCell" class="py-3 px-3 font-semibold text-slate-900">Broadband Internet Service (Monthly)</td>
-                  <td id="printTaxableCell" class="py-3 px-3 text-right font-medium">₹0.00</td>
-                  <td id="printRateCell" class="py-3 px-3 text-right">18%</td>
-                  <td id="printGstCell" class="py-3 px-3 text-right">₹0.00</td>
-                  <td id="printTotalCell" class="py-3 px-3 text-right font-bold text-slate-900">₹0.00</td>
-                </tr>
-              </tbody>
+              <tbody id="printItemsBody"></tbody>
             </table>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-12 gap-5 pt-2 items-end">
@@ -945,6 +430,14 @@
             </table>
           </div>
         </div>
+      </section>
+      <section id="tab-forms" class="tab-panel hidden space-y-4">
+        <div class="no-print bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full mb-1">Customer Service Form</span>
+          <h2 class="text-xl font-extrabold text-slate-900">Service Application Forms</h2>
+          <p class="text-xs text-slate-500 mt-0.5">New form, photo + Aadhaar upload, save / edit / view / download / print, plans & form settings</p>
+        </div>
+        <iframe id="formsFrame" title="Service Forms" class="w-full bg-transparent border-0" style="min-height:calc(100vh - 220px);height:1400px"></iframe>
       </section>
       <!-- ================= TAB 8: BULK & MANUAL SMS ALERT (DLT READY) ================= -->
       <section id="tab-sms" class="tab-panel hidden space-y-6">
@@ -1359,7 +852,1190 @@
       </form>
     </div>
   </div>
+  <script type="text/plain" id="formPortalSrc"><!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>
+<style>
+:root{
+  --ink:#0a2540; --ink-2:#12345c; --blue:#0b4fb3; --accent:#ff5e14; --paper:#f6f7f9;
+  --card:#ffffff; --line:#dde2ea; --muted:#5f6b7c; --ok:#14804a; --danger:#c62828; --warn:#b7791f;
+  --r:6px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Hind','Noto Sans Devanagari',system-ui,sans-serif;background:var(--paper);color:var(--ink);font-size:15px;line-height:1.45}
+[hidden]{display:none!important}
+button{font-family:inherit}
+a{color:var(--blue)}
+
+/* ---------- LOGIN ---------- */
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--ink);padding:20px}
+.login-box{width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
+.login-box input{width:100%;height:48px;border:1px solid #2c4a72;background:#0f2f52;color:#fff;border-radius:var(--r);padding:0 14px;font:inherit;font-size:16px;outline:none}
+.login-box input::placeholder{color:#8ea3bf}
+.login-box input:focus{border-color:var(--accent)}
+.login-box button{height:48px;border:0;border-radius:var(--r);background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+.login-box button:disabled{opacity:.6;cursor:wait}
+#loginErr{color:#ffb4a2;font-size:13px;min-height:18px;text-align:center}
+
+/* ---------- SHELL ---------- */
+#app{display:flex;min-height:100vh}
+.sidebar{width:240px;background:var(--ink);color:#cfdaea;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;flex-shrink:0;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 16px;border-bottom:1px solid #1c4068}
+.brand img{height:38px;max-width:60px;object-fit:contain;background:#fff;border-radius:4px;padding:2px}
+.brand b{color:#fff;font-size:16px;line-height:1.2;font-weight:600}
+.nav{padding:10px 0;flex:1}
+.nav a{display:flex;align-items:center;gap:12px;padding:12px 18px;color:#cfdaea;text-decoration:none;font-weight:500;border-left:3px solid transparent;cursor:pointer}
+.nav a i{width:18px;text-align:center;opacity:.85}
+.nav a:hover{background:#0f2f52}
+.nav a.on{background:#0f2f52;color:#fff;border-left-color:var(--accent)}
+.sidebar .foot{padding:14px 16px;border-top:1px solid #1c4068;font-size:13px}
+.sidebar .foot button{width:100%;margin-top:8px;background:transparent;color:#cfdaea;border:1px solid #2c4a72;border-radius:var(--r);padding:9px;cursor:pointer}
+.sidebar .foot button:hover{background:#0f2f52;color:#fff}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{height:58px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 22px;position:sticky;top:0;z-index:20}
+.topbar h1{font-size:19px;margin:0;font-weight:600}
+.burger{display:none;background:none;border:0;font-size:20px;cursor:pointer;color:var(--ink)}
+.content{padding:22px;max-width:1180px;width:100%;margin:0 auto}
+
+/* ---------- COMMON ---------- */
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#b9c3d2;background:#f3f6fa}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#093f8f}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.accent:hover{background:#e04e0a}
+.btn.danger{color:var(--danger)}
+.btn.danger:hover{background:#fdeeee;border-color:#f1b9b9}
+.btn.sm{height:32px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.55;cursor:wait}
+.icon-btn{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:var(--r);cursor:pointer;color:var(--ink-2)}
+.icon-btn:hover{background:#eef3fa;border-color:#b9c3d2}
+.icon-btn.danger{color:var(--danger)}
+input,select,textarea{font-family:inherit;font-size:14.5px;color:var(--ink)}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12.5px;font-weight:600;color:var(--muted)}
+.fld label small{font-weight:400}
+.fld input,.fld select,.fld textarea{width:100%;height:40px;border:1px solid var(--line);border-radius:var(--r);padding:0 11px;background:#fff;outline:none}
+.fld textarea{height:auto;padding:9px 11px;resize:vertical;min-height:64px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(11,79,179,.12)}
+.fld input[readonly]{background:#f3f5f8;color:#445}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.span2{grid-column:span 2}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+.badge.Active{background:#e3f5ea;color:var(--ok)}
+.badge.Pending{background:#fff4dc;color:var(--warn)}
+.badge.Disconnected{background:#fde8e8;color:var(--danger)}
+.muted{color:var(--muted)}
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- DASHBOARD ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);background:#fff;border-radius:var(--r)}
+.stat{padding:18px 20px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat .n{font-size:30px;font-weight:700;line-height:1.1}
+.stat .l{font-size:13px;color:var(--muted);margin-top:4px}
+.stat.hl .n{color:var(--accent)}
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:22px;margin-top:22px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+.panel>h3{margin:0;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.panel .pb{padding:14px 18px}
+.bar-row{margin-bottom:12px}
+.bar-row .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.bar{height:8px;background:#eaeef4;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+.bar.o i{background:var(--accent)}
+.quick{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+
+/* ---------- TABLE ---------- */
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tools input,.tools select{height:40px;border:1px solid var(--line);border-radius:var(--r);padding:0 12px;background:#fff;outline:none}
+.tools input{flex:1;min-width:200px}
+.tbl-wrap{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;min-width:820px}
+.tbl th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:11px 14px;border-bottom:1px solid var(--line);background:#fafbfc;white-space:nowrap}
+.tbl td{padding:11px 14px;border-bottom:1px solid #eef1f5;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover{background:#f8fafd}
+.tbl .nm{font-weight:600;cursor:pointer;color:var(--blue)}
+.tbl .sub{font-size:12.5px;color:var(--muted)}
+.tbl .acts{display:flex;gap:6px;justify-content:flex-end}
+.more{text-align:center;padding:14px}
+
+/* ---------- FORM (register layout) ---------- */
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.fhead .meta{font-size:14px;color:var(--muted)}
+.fhead .meta b{color:var(--accent);font-size:16px}
+.form-sheet{background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+.sec{display:grid;grid-template-columns:210px 1fr;gap:24px;padding:22px 24px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec .st h4{margin:0 0 4px;font-size:16px}
+.sec .st p{margin:0;font-size:13px;color:var(--muted)}
+.seg{display:flex;gap:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;width:max-content}
+.seg input{display:none}
+.seg label{padding:9px 18px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted);background:#fff;border-right:1px solid var(--line)}
+.seg label:last-child{border-right:0}
+.seg input:checked+label{background:var(--ink);color:#fff}
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.docbox{border:1px dashed #b9c3d2;border-radius:var(--r);padding:14px;background:#fbfcfe}
+.docbox h5{margin:0 0 10px;font-size:14px}
+.docprev{height:170px;border:1px solid var(--line);background:#fff;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#98a3b3;text-align:center;font-size:13px}
+.docprev img{max-width:100%;max-height:100%;object-fit:contain}
+.docprev i{font-size:34px;display:block;margin-bottom:6px}
+.docbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.agree{display:flex;gap:10px;align-items:flex-start;background:#fff8e6;border:1px solid #f1d58a;border-radius:var(--r);padding:12px 14px;cursor:pointer}
+.agree input{width:18px;height:18px;margin-top:2px;flex-shrink:0}
+.actionbar{position:sticky;bottom:0;background:rgba(246,247,249,.96);backdrop-filter:blur(4px);border-top:1px solid var(--line);padding:12px 0;margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;z-index:10}
+.actionbar .sp{flex:1}
+
+/* ---------- SETTINGS ---------- */
+.brand-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.bx{border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.bx h5{margin:0 0 10px;font-size:14px}
+.bx .pv{height:110px;border:1px dashed #b9c3d2;border-radius:4px;display:flex;align-items:center;justify-content:center;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23f1f3f6'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23f1f3f6'/%3E%3C/svg%3E");overflow:hidden;color:#98a3b3;font-size:13px}
+.bx .pv img{max-width:100%;max-height:100%;object-fit:contain}
+.bx .bb{display:flex;gap:6px;margin-top:10px}
+.plan-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 70px 40px;gap:10px;align-items:center;margin-bottom:8px}
+.plan-row input[type=text],.plan-row input[type=number]{height:38px;border:1px solid var(--line);border-radius:var(--r);padding:0 10px;width:100%}
+.plan-head{font-size:12.5px;color:var(--muted);font-weight:600}
+
+/* ---------- MODAL / TOAST ---------- */
+.ov{position:fixed;inset:0;background:rgba(10,37,64,.55);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto}
+.mb{background:#fff;border-radius:8px;width:100%;max-width:640px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.mb.wide{max-width:900px}
+.mb.xl{max-width:880px;background:#e9edf3}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);gap:10px}
+.mh h3{margin:0;font-size:17px}
+.mbd{padding:18px}
+.mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.xbtn{background:none;border:0;font-size:20px;cursor:pointer;color:var(--muted)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500;word-break:break-word}
+.viewer{text-align:center}
+.viewer img{max-width:100%;max-height:70vh}
+.viewer iframe{width:100%;height:70vh;border:1px solid var(--line)}
+.prevwrap{padding:14px;overflow:auto}
+#toast{position:fixed;right:18px;bottom:18px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.tt{background:var(--ink);color:#fff;padding:11px 16px;border-radius:var(--r);font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:340px;border-left:4px solid var(--ok)}
+.tt.err{border-left-color:var(--danger)}
+
+/* ================= PRINTED DOCUMENT (A4) ================= */
+.doc-page{width:210mm;min-height:295mm;background:#fff;color:#111;padding:9mm 11mm 8mm;display:flex;flex-direction:column;font-family:'Hind','Noto Sans Devanagari',sans-serif;font-size:10.5px;line-height:1.35;page-break-after:always;border-top:5px solid var(--blue)}
+.doc-page:last-child{page-break-after:auto}
+.d-head{display:flex;gap:12px;align-items:flex-start;padding-bottom:8px;border-bottom:2px solid var(--blue)}
+.d-logo{flex:0 0 auto}
+.d-logo img{max-height:17mm;max-width:34mm;object-fit:contain;display:block}
+.d-co{flex:1}
+.d-co .nm{font-size:21px;font-weight:700;color:var(--blue);text-transform:uppercase;line-height:1.1;letter-spacing:.3px}
+.d-co .tg{font-size:11px;color:#c2410c;font-weight:600;margin-top:1px}
+.d-co .ln{font-size:10px;color:#222;margin-top:2px}
+.d-photo{flex:0 0 auto;width:30mm;height:38mm;border:1px solid #444;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9px;color:#777;overflow:hidden;background:#fff}
+.d-photo img{width:100%;height:100%;object-fit:cover}
+.d-title{display:flex;justify-content:space-between;align-items:center;background:var(--blue);color:#fff;padding:5px 10px;margin:8px 0 6px;border-radius:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-title h1{margin:0;font-size:15px;letter-spacing:.6px;text-transform:uppercase}
+.d-title span{font-size:11px}
+.d-sec{background:#e8eefb;color:var(--blue);font-weight:700;font-size:11.5px;padding:3px 8px;margin:7px 0 4px;border-left:3px solid var(--accent);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px}
+.d-grid .full{grid-column:span 2}
+.dr{display:flex;gap:6px;align-items:flex-end;border-bottom:1px dotted #777;min-height:17px;padding-bottom:1px}
+.dl{font-size:9.5px;color:#444;font-weight:600;white-space:nowrap}
+.dv{font-size:11px;font-weight:600;flex:1;word-break:break-word}
+.d-terms{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.d-terms b.h{display:block;color:var(--blue);border-bottom:1px solid #bbb;font-size:11px;margin-bottom:3px}
+.d-terms ol{margin:0;padding-left:14px;font-size:9px;line-height:1.3;text-align:justify}
+.d-terms li{margin-bottom:2px}
+.d-decl{border:1px solid #e0b43c;background:#fff8e1;padding:5px 8px;font-size:10.5px;margin-top:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.d-foot{margin-top:auto;padding-top:8px}
+.d-sigs{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+.d-sig{width:62mm;text-align:center;font-size:10px;font-weight:600}
+.d-sig .area{height:24mm;position:relative;border-bottom:1px solid #000;margin-bottom:3px}
+.d-sig .area img{position:absolute;mix-blend-mode:multiply}
+.d-sig .area .sg{height:15mm;max-width:40mm;object-fit:contain;left:50%;bottom:2mm;transform:translateX(-30%)}
+.d-sig .area .st{height:22mm;width:22mm;object-fit:contain;left:6mm;bottom:1mm;opacity:.92}
+.d-sig small{display:block;font-weight:400;color:#444;margin-top:2px}
+.d-end{text-align:center;font-size:9px;color:#555;border-top:1px solid #ccc;margin-top:8px;padding-top:4px}
+.d-aad{align-items:center}
+.d-aad h2{font-size:14px;color:var(--blue);margin:6mm 0 4mm;text-align:center}
+.d-aad .imgbox{border:1px solid #bbb;padding:4mm;display:flex;align-items:center;justify-content:center;max-width:100%}
+.d-aad img{max-width:176mm;max-height:230mm;object-fit:contain}
+
+#printRoot{display:none}
+.pdf-holder{position:fixed;left:-10000px;top:0;width:210mm;background:#fff}
+.img-print{text-align:center;padding:10mm}
+.img-print img{max-width:100%;max-height:270mm}
+
+body.embedded{background:transparent}
+body.embedded #app{display:block;min-height:0}
+body.embedded .sidebar{position:static;width:auto;height:auto;left:auto;flex-direction:row;align-items:center;gap:6px;border-radius:12px;margin:0 0 14px;padding:6px 10px;flex-wrap:wrap}
+body.embedded .sidebar .brand{padding:4px 10px}
+body.embedded .sidebar .nav{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;padding:0;flex:1}
+body.embedded .sidebar .foot{display:none}
+body.embedded .topbar{display:none}
+body.embedded .content{padding:0;max-width:none}
+body.embedded #loginScreen{min-height:60vh}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important}
+  body>*:not(#printRoot){display:none!important}
+  #printRoot{display:block!important}
+  .doc-page{border-top:5px solid var(--blue)}
+}
+
+/* ---------- RESPONSIVE ---------- */
+@media(max-width:900px){
+  .sidebar{position:fixed;left:-250px;transition:left .2s;height:100%}
+  .sidebar.open{left:0}
+  .burger{display:block}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat:nth-child(2){border-right:0}
+  .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .dash-grid{grid-template-columns:1fr}
+  .sec{grid-template-columns:1fr;gap:12px;padding:18px}
+  .brand-grid{grid-template-columns:1fr}
+  .content{padding:14px}
+}
+@media(max-width:600px){
+  .grid2,.grid3,.docs{grid-template-columns:1fr}
+  .span2{grid-column:span 1}
+  .plan-row{grid-template-columns:1fr 1fr}
+  .kv{grid-template-columns:110px 1fr}
+}
+</style>
+</head>
+<body class="embedded">
+
+<!-- ================= LOGIN (only ID + password) ================= -->
+<div id="loginScreen" hidden>
+  <form class="login-box" id="loginForm" autocomplete="on">
+    <input id="lg_id" type="text" placeholder="Login ID" autocomplete="username" autocapitalize="off" required>
+    <input id="lg_pw" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button type="submit" id="lg_btn">Login</button>
+    <div id="loginErr"></div>
+  </form>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><img id="brandLogo" alt="" hidden><b id="brandName">Admin</b></div>
+    <nav class="nav">
+      <a data-v="dashboard"><i class="fa-solid fa-chart-pie"></i> Dashboard</a>
+      <a data-v="form"><i class="fa-solid fa-file-circle-plus"></i> New Application</a>
+      <a data-v="customers"><i class="fa-solid fa-users"></i> Customers</a>
+      <a data-v="settings"><i class="fa-solid fa-gear"></i> Company Settings</a>
+    </nav>
+    <div class="foot"><span id="whoami" class="muted"></span><button id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i> Logout</button></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="burger" id="burger"><i class="fa-solid fa-bars"></i></button>
+      <h1 id="pageTitle">Dashboard</h1>
+    </header>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <section class="view" id="v-dashboard">
+        <div class="quick">
+          <button class="btn accent" data-go="newform"><i class="fa-solid fa-plus"></i> New Application</button>
+          <button class="btn" data-go="customers"><i class="fa-solid fa-magnifying-glass"></i> Search Customer</button>
+          <button class="btn" id="btnBlank"><i class="fa-solid fa-print"></i> Print Blank Form</button>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="dash-grid">
+          <div class="panel"><h3>Recent applications <button class="btn sm" data-go="customers">View all</button></h3><div id="recent"></div></div>
+          <div class="panel"><h3>Breakdown</h3><div class="pb" id="breakdown"></div></div>
+        </div>
+      </section>
+
+      <!-- FORM -->
+      <section class="view" id="v-form" hidden>
+        <div class="fhead">
+          <div class="meta">Application No: <b id="f_appno_show">Auto on save</b></div>
+          <span class="badge Pending" id="editBadge" hidden>Editing saved record</span>
+        </div>
+        <div class="form-sheet">
+          <div class="sec">
+            <div class="st"><h4>Application</h4><p>तारीख एवं कस्टमर आईडी</p></div>
+            <div class="grid3">
+              <div class="fld"><label>तारीख (Date)</label><input type="date" id="f_date"></div>
+              <div class="fld"><label>कस्टमर आईडी <small>(Office use)</small></label><input type="text" id="f_custid"></div>
+              <div class="fld"><label>Status</label>
+                <select id="f_status"><option>Active</option><option>Pending</option><option>Disconnected</option></select></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="st"><h4>Customer details</h4><p>ग्राहक का विवरण</p></div>
+            <div class="grid2">
+              <div class="fld"><label>नाम (Name) *</label><input type="text" id="f_name"></div>
+              <div class="fld"><label>पिता का नाम</label><input type="text" id="f_father"></div>
+              <div class="fld"><label>मोबाइल नंबर (10 digit) *</label><input type="tel" id="f_phone" maxlength="10" inputmode="numeric" placeholder="0000000000"></div>
+              <div class="fld"><label>ईमेल (Email)</label><input type="email" id="f_email"></div>
+              <div class="fld span2"><label>पूरा पता</label><textarea id="f_address" rows="2"></textarea></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="st"><h4>Connection &amp; plan</h4><p>कनेक्शन का विवरण</p></div>
+            <div>
+              <div class="seg" style="margin-bottom:14px">
+                <input type="radio" name="conn" id="c_fiber" value="Fiber"><label for="c_fiber">Fiber Optics</label>
+                <input type="radio" name="conn" id="c_wireless" value="Wireless"><label for="c_wireless">Wireless</label>
+              </div>
+              <div class="grid3">
+                <div class="fld"><label>प्लान का नाम</label><select id="f_plan"></select></div>
+                <div class="fld"><label>स्पीड</label><input type="text" id="f_speed"></div>
+                <div class="fld"><label>मासिक शुल्क (₹)</label><input type="number" id="f_price" min="0"></div>
+                <div class="fld"><label>इंस्टालेशन शुल्क (₹)</label><input type="number" id="f_install" min="0"></div>
+                <div class="fld"><label>Router MAC</label><input type="text" id="f_router"></div>
+                <div class="fld"><label>CPE MAC</label><input type="text" id="f_cpe"></div>
+                <div class="fld span2" style="grid-column:1/-1"><label>Comment</label><input type="text" id="f_remarks"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="st"><h4>Documents</h4><p>फोटो और आधार कॉपी। फोटो फॉर्म पर प्रिंट होगी।</p></div>
+            <div class="docs">
+              <div class="docbox">
+                <h5><i class="fa-solid fa-user"></i> Customer photo</h5>
+                <div class="docprev" id="pv_photo"></div>
+                <div class="docbtns" id="bt_photo"></div>
+                <input type="file" id="in_photo" accept="image/*" hidden>
+              </div>
+              <div class="docbox">
+                <h5><i class="fa-solid fa-id-card"></i> Aadhaar copy <small class="muted">(image / PDF)</small></h5>
+                <div class="docprev" id="pv_aad"></div>
+                <div class="docbtns" id="bt_aad"></div>
+                <input type="file" id="in_aad" accept="image/*,application/pdf" hidden>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="st"><h4>Declaration</h4><p>घोषणा</p></div>
+            <label class="agree"><input type="checkbox" id="f_agree"><span id="declText"></span></label>
+          </div>
+        </div>
+
+        <div class="actionbar">
+          <button class="btn danger" id="btnReset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+          <span class="sp"></span>
+          <button class="btn" id="btnPreview"><i class="fa-solid fa-eye"></i> Preview &amp; Print</button>
+          <button class="btn" id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Download PDF</button>
+          <button class="btn primary" id="btnSave"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+        </div>
+      </section>
+
+      <!-- CUSTOMERS -->
+      <section class="view" id="v-customers" hidden>
+        <div class="tools">
+          <input id="c_search" type="search" placeholder="Search name, mobile, App No, Customer ID...">
+          <select id="c_conn"><option value="">All connections</option><option>Fiber</option><option>Wireless</option></select>
+          <select id="c_status"><option value="">All status</option><option>Active</option><option>Pending</option><option>Disconnected</option></select>
+          <button class="btn accent" data-go="newform"><i class="fa-solid fa-plus"></i> New</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>App No</th><th>Customer</th><th>Mobile</th><th>Plan</th><th>Date</th><th>Status</th><th></th></tr></thead>
+            <tbody id="c_body"></tbody>
+          </table>
+          <div class="more" id="c_more" hidden><button class="btn" id="btnMore">Load more</button></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="view" id="v-settings" hidden>
+        <div class="form-sheet">
+          <div class="sec">
+            <div class="st"><h4>Company profile</h4><p>यह जानकारी हर प्रिंट फॉर्म के header में आएगी।</p></div>
+            <div class="grid2">
+              <div class="fld span2"><label>Company name</label><input type="text" id="s_name"></div>
+              <div class="fld span2"><label>Tagline <small>(optional)</small></label><input type="text" id="s_tagline"></div>
+              <div class="fld"><label>Address line 1</label><input type="text" id="s_addr1"></div>
+              <div class="fld"><label>Address line 2</label><input type="text" id="s_addr2"></div>
+              <div class="fld"><label>GST No.</label><input type="text" id="s_gst"></div>
+              <div class="fld"><label>Mobile</label><input type="text" id="s_mobile"></div>
+              <div class="fld"><label>Email</label><input type="email" id="s_email"></div>
+              <div class="fld"><label>Customer care no.</label><input type="text" id="s_care"></div>
+              <div class="fld"><label>Form title</label><input type="text" id="s_title"></div>
+              <div class="fld"><label>App No prefix</label><input type="text" id="s_prefix" maxlength="8"></div>
+            </div>
+          </div>
+          <div class="sec">
+            <div class="st"><h4>Logo, signature &amp; stamp</h4><p>Signature और stamp के लिए transparent background वाली PNG सबसे अच्छी रहती है।</p></div>
+            <div class="brand-grid" id="brandGrid"></div>
+          </div>
+          <div class="sec">
+            <div class="st"><h4>Plans</h4><p>नए form में plan चुनते ही speed और price भर जाएगी।</p></div>
+            <div>
+              <div class="plan-row plan-head"><span>Plan name</span><span>Speed</span><span>Monthly ₹</span><span>Active</span><span></span></div>
+              <div id="planRows"></div>
+              <div style="display:flex;gap:10px;margin-top:8px">
+                <button class="btn sm" id="btnAddPlan"><i class="fa-solid fa-plus"></i> Add plan</button>
+                <button class="btn sm primary" id="btnSavePlans"><i class="fa-solid fa-floppy-disk"></i> Save plans</button>
+              </div>
+            </div>
+          </div>
+          <div class="sec">
+            <div class="st"><h4>Terms &amp; declaration</h4><p>हर लाइन = एक नियम। "शीर्षक: विवरण" format में लिखें, शीर्षक bold आएगा।</p></div>
+            <div class="grid2">
+              <div class="fld"><label>सामान्य नियम</label><textarea id="s_tg" rows="12"></textarea></div>
+              <div class="fld"><label>विशेष शर्तें</label><textarea id="s_ts" rows="12"></textarea></div>
+              <div class="fld span2"><label>घोषणा (Declaration text)</label><textarea id="s_decl" rows="2"></textarea></div>
+            </div>
+          </div>
+          <div class="sec">
+            <div class="st"><h4>Admin password</h4><p>नया password कम से कम 8 अक्षर का रखें।</p></div>
+            <div class="grid2">
+              <div class="fld"><label>New password</label><input type="password" id="s_pw1" autocomplete="new-password"></div>
+              <div class="fld"><label>Confirm password</label><input type="password" id="s_pw2" autocomplete="new-password"></div>
+              <div><button class="btn" id="btnPw"><i class="fa-solid fa-key"></i> Change password</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="actionbar"><span class="sp"></span><button class="btn primary" id="btnSaveCo"><i class="fa-solid fa-floppy-disk"></i> Save company settings</button></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div id="printRoot"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   CONFIG  —  yahan apne Supabase project ki 2 values daalein
+   (Supabase → Project Settings → API → Project URL & anon public key)
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: 'https://zobrjfquplgqiegrtnof.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvYnJqZnF1cGxncWllZ3J0bm9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MTkwNDIsImV4cCI6MjExMTE5NTA0Mn0.7tSegwPfpB9P8TGeNsVhb9l46J_b__B0gLiWdZXy830',
+  LOGIN_DOMAIN: 'shanzone.app',   // Login ID "admin" => admin@shanzone.app (Supabase Auth user)
+  IDLE_MINUTES: 30                // itni der inactive rahne par auto logout
+};
+
+let sb = null;
+try {
+  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true }
+  });
+} catch (e) { console.error('Supabase init failed', e); }
+
+/* ---------------- helpers ---------------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const fmtDate = d => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}-${MON[+m - 1]}-${y}`; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const safe = s => String(s || 'file').replace(/[^\w\u0900-\u097F-]+/g, '_').slice(0, 40);
+const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+const rupee = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+function toast(msg, type = 'ok') {
+  const t = document.createElement('div'); t.className = 'tt' + (type === 'err' ? ' err' : ''); t.textContent = msg;
+  $('#toast').appendChild(t); setTimeout(() => t.remove(), type === 'err' ? 5500 : 3000);
+}
+function busy(btn, on) {
+  if (!btn) return;
+  if (on) { btn.dataset.h = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Please wait'; }
+  else { btn.disabled = false; if (btn.dataset.h) btn.innerHTML = btn.dataset.h; }
+}
+const modals = [];
+function openModal(html, cls = '') {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="mb ${cls}">${html}</div>`;
+  document.body.appendChild(ov);
+  const m = { el: ov, box: ov.firstElementChild, close() { ov.remove(); const i = modals.indexOf(m); if (i > -1) modals.splice(i, 1); } };
+  ov.addEventListener('mousedown', e => { if (e.target === ov) m.close(); });
+  $$('[data-close]', ov).forEach(b => b.onclick = () => m.close());
+  modals.push(m); return m;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modals.length) modals[modals.length - 1].close(); });
+function confirmBox(msg, okText = 'Delete') {
+  return new Promise(res => {
+    const m = openModal(`<div class="mbd"><p style="margin:0 0 16px;font-size:15px">${msg}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn danger" id="cb_ok">${okText}</button></div></div>`);
+    m.box.style.maxWidth = '420px';
+    $('#cb_ok', m.box).onclick = () => { m.close(); res(true); };
+    m.el.addEventListener('mousedown', e => { if (e.target === m.el) res(false); });
+    $$('[data-close]', m.box).forEach(b => b.addEventListener('click', () => res(false)));
+  });
+}
+
+/* ---------------- storage / files ---------------- */
+const blobCache = new Map();
+const guessType = p => /\.pdf$/i.test(p) ? 'application/pdf' : /\.png$/i.test(p) ? 'image/png' : 'image/jpeg';
+async function getFile(bucket, path) {
+  if (!path) return null;
+  const key = bucket + '/' + path;
+  if (blobCache.has(key)) return blobCache.get(key);
+  const { data, error } = await sb.storage.from(bucket).download(path);
+  if (error || !data) { console.warn('download failed', path, error); return null; }
+  const item = { url: URL.createObjectURL(data), type: data.type || guessType(path) };
+  blobCache.set(key, item); return item;
+}
+function dropCache(bucket, path) {
+  const k = bucket + '/' + path, it = blobCache.get(k);
+  if (it) { URL.revokeObjectURL(it.url); blobCache.delete(k); }
+}
+async function uploadFile(bucket, path, blob, contentType) {
+  const { error } = await sb.storage.from(bucket).upload(path, blob, { upsert: true, contentType, cacheControl: '3600' });
+  if (error) throw error;
+  dropCache(bucket, path);
+}
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = () => rej(new Error('Image read error'));
+    i.src = u;
+  });
+}
+async function shrink(file, max, type = 'image/jpeg', q = .86) {
+  const img = await loadImg(file);
+  const r = Math.min(1, max / Math.max(img.width, img.height));
+  const w = Math.round(img.width * r), h = Math.round(img.height * r);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  if (type === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }
+  x.drawImage(img, 0, 0, w, h);
+  return new Promise(res => c.toBlob(b => res(b), type, q));
+}
+function imagesReady(root) {
+  const imgs = $$('img', root);
+  return Promise.all([document.fonts ? document.fonts.ready : 0, ...imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))]);
+}
+function triggerDownload(url, name) {
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------------- state ---------------- */
+const state = { company: {}, plans: [], assets: {}, customers: [], page: 0, count: 0, attachAad: false, user: null };
+const PAGE = 40;
+const F = {}; // current form state
+function resetF() {
+  Object.assign(F, { id: null, appNo: '', photoPath: null, photoBlob: null, photoUrl: null, photoRemoved: false,
+    aadPath: null, aadBlob: null, aadUrl: null, aadType: null, aadExt: null, aadRemoved: false });
+}
+resetF();
+
+/* =====================================================================
+   AUTH
+   ===================================================================== */
+const toEmail = id => { id = id.trim().toLowerCase(); return id.includes('@') ? id : `${id}@${CONFIG.LOGIN_DOMAIN}`; };
+async function isAdmin(uid) { return !!uid; }
+async function boot() {
+  if (!sb) { showLogin(); return; }
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && await isAdmin(session.user.id)) { await enterApp(session.user); return; }
+    if (session) await sb.auth.signOut();
+  } catch (e) { console.error(e); }
+  showLogin();
+}
+function showLogin() { $('#app').hidden = true; $('#loginScreen').hidden = false; document.title = 'Login'; }
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#lg_btn'), err = $('#loginErr'); err.textContent = '';
+  if (!sb) { err.textContent = 'Supabase connect nahi hai'; return; }
+  btn.disabled = true;
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email: toEmail($('#lg_id').value), password: $('#lg_pw').value });
+    if (error) throw error;
+    if (!(await isAdmin(data.user.id))) { await sb.auth.signOut(); throw new Error('no admin'); }
+    $('#lg_pw').value = '';
+    await enterApp(data.user);
+  } catch (ex) { err.textContent = 'Invalid ID or password'; }
+  btn.disabled = false;
+});
+async function logout() { await sb.auth.signOut(); location.reload(); }
+$('#btnLogout').onclick = logout;
+
+let idleT;
+function armIdle() {
+  clearTimeout(idleT);
+  idleT = setTimeout(() => { toast('Inactive hone se logout ho gaya', 'err'); setTimeout(logout, 800); }, CONFIG.IDLE_MINUTES * 60000);
+}
+['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { if (state.user) armIdle(); }, { passive: true }));
+
+async function enterApp(user) {
+  state.user = user;
+  $('#loginScreen').hidden = true; $('#app').hidden = false;
+  $('#whoami').textContent = (user.email || '').split('@')[0];
+  armIdle();
+  await loadCompany();
+  newForm(); go('dashboard');
+}
+
+/* =====================================================================
+   NAVIGATION
+   ===================================================================== */
+const TITLES = { dashboard: 'Dashboard', form: 'Application Form', customers: 'Customers', settings: 'Company Settings' };
+function go(v) {
+  $$('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
+  $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  $('#pageTitle').textContent = TITLES[v];
+  $('#sidebar').classList.remove('open');
+  window.scrollTo(0, 0);
+  if (v === 'dashboard') loadDashboard();
+  if (v === 'customers') loadCustomers(true);
+  if (v === 'settings') renderSettings();
+}
+$$('.nav a').forEach(a => a.onclick = () => { if (a.dataset.v === 'form') { newForm(); } go(a.dataset.v); });
+$$('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.go === 'newform') { newForm(); go('form'); } else go(b.dataset.go); });
+$('#burger').onclick = () => $('#sidebar').classList.toggle('open');
+
+/* =====================================================================
+   COMPANY SETTINGS (load + brand)
+   ===================================================================== */
+async function loadCompany() {
+  const { data } = await sb.from('form_settings').select('*').eq('id', 1).maybeSingle();
+  state.company = data || {};
+  const { data: pl } = await sb.from('form_plans').select('*').order('sort_order').order('id');
+  state.plans = pl || [];
+  state.assets = {};
+  await Promise.all(['logo', 'signature', 'stamp'].map(async k => {
+    const p = state.company[k + '_path'];
+    state.assets[k] = p ? await getFile('company-assets', p) : null;
+  }));
+  applyBrand(); fillPlanSelect(); $('#declText').textContent = state.company.declaration_text || '';
+}
+function applyBrand() {
+  const c = state.company, lg = state.assets.logo;
+  $('#brandName').textContent = c.name || 'Admin';
+  const im = $('#brandLogo'); if (lg) { im.src = lg.url; im.hidden = false; } else im.hidden = true;
+  document.title = (c.name || 'Admin') + ' | Portal';
+}
+
+/* =====================================================================
+   FORM
+   ===================================================================== */
+function fillPlanSelect(extra) {
+  const sel = $('#f_plan'), cur = extra || sel.value;
+  let h = '<option value="">-- Select --</option>';
+  state.plans.filter(p => p.active).forEach(p => h += `<option value="${esc(p.name)}">${esc(p.name)} (${esc(p.speed)})</option>`);
+  if (cur && !state.plans.some(p => p.active && p.name === cur)) h += `<option value="${esc(cur)}">${esc(cur)}</option>`;
+  sel.innerHTML = h; sel.value = cur || '';
+}
+$('#f_plan').onchange = () => {
+  const p = state.plans.find(x => x.name === $('#f_plan').value);
+  if (p) { $('#f_speed').value = p.speed || ''; $('#f_price').value = p.price ?? ''; }
+  else { $('#f_speed').value = ''; $('#f_price').value = ''; }
+};
+$('#f_phone').oninput = e => e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+
+function newForm() {
+  resetF();
+  ['f_custid', 'f_name', 'f_father', 'f_phone', 'f_email', 'f_address', 'f_speed', 'f_price', 'f_install', 'f_router', 'f_cpe', 'f_remarks'].forEach(i => $('#' + i).value = '');
+  $('#f_date').value = today(); $('#f_status').value = 'Active'; $('#f_agree').checked = false;
+  $$('input[name=conn]').forEach(r => r.checked = false);
+  fillPlanSelect(''); $('#f_plan').value = '';
+  $('#f_appno_show').textContent = 'Auto on save'; $('#editBadge').hidden = true;
+  $('#btnSave').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save';
+  renderDocs();
+}
+async function setForm(rec) {
+  newForm();
+  F.id = rec.id; F.appNo = rec.app_no; F.photoPath = rec.photo_path; F.aadPath = rec.aadhaar_path;
+  const set = (i, v) => $('#' + i).value = v ?? '';
+  set('f_date', (rec.form_date || '').slice(0, 10)); set('f_custid', rec.customer_id); $('#f_status').value = rec.status || 'Active';
+  set('f_name', rec.name); set('f_father', rec.father_name); set('f_phone', rec.phone); set('f_email', rec.email); set('f_address', rec.address);
+  fillPlanSelect(rec.plan_name || '');
+  set('f_speed', rec.speed); set('f_price', rec.monthly_price); set('f_install', rec.install_charge);
+  set('f_router', rec.router_mac); set('f_cpe', rec.cpe_mac); set('f_remarks', rec.remarks);
+  $('#f_agree').checked = !!rec.agreed;
+  $$('input[name=conn]').forEach(r => r.checked = r.value === rec.conn_type);
+  $('#f_appno_show').textContent = rec.app_no || ''; $('#editBadge').hidden = false;
+  $('#btnSave').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update';
+  renderDocs();
+  if (rec.photo_path) { const f = await getFile('customer-docs', rec.photo_path); F.photoUrl = f ? f.url : null; }
+  if (rec.aadhaar_path) { const f = await getFile('customer-docs', rec.aadhaar_path); if (f) { F.aadUrl = f.url; F.aadType = f.type; F.aadExt = rec.aadhaar_path.split('.').pop(); } }
+  renderDocs();
+}
+function collectForm() {
+  const g = id => $('#' + id).value.trim();
+  return {
+    id: F.id, app_no: F.appNo, form_date: g('f_date') || today(), customer_id: g('f_custid'), status: $('#f_status').value,
+    name: g('f_name'), father_name: g('f_father'), phone: g('f_phone'), email: g('f_email'), address: g('f_address'),
+    conn_type: ($('input[name=conn]:checked') || {}).value || '', plan_name: $('#f_plan').value, speed: g('f_speed'),
+    monthly_price: g('f_price'), install_charge: g('f_install'), router_mac: g('f_router'), cpe_mac: g('f_cpe'),
+    remarks: g('f_remarks'), agreed: $('#f_agree').checked,
+    photoUrl: F.photoUrl, aadUrl: F.aadUrl, aadType: F.aadType
+  };
+}
+function renderDocs() {
+  const ph = $('#pv_photo'), ad = $('#pv_aad');
+  ph.innerHTML = F.photoUrl ? `<img src="${F.photoUrl}" alt="">` : '<div><i class="fa-regular fa-image"></i>Photo not added</div>';
+  if (F.aadUrl) ad.innerHTML = (F.aadType || '').includes('pdf') ? '<div><i class="fa-solid fa-file-pdf" style="color:#c62828"></i>PDF attached</div>' : `<img src="${F.aadUrl}" alt="">`;
+  else ad.innerHTML = '<div><i class="fa-regular fa-file-lines"></i>Aadhaar not added</div>';
+  const mk = (kind, has) => `<button class="btn sm primary" data-a="up"><i class="fa-solid fa-upload"></i> ${has ? 'Change' : 'Upload'}</button>` +
+    (has ? `<button class="btn sm" data-a="view"><i class="fa-solid fa-eye"></i> View</button><button class="btn sm" data-a="dl"><i class="fa-solid fa-download"></i> Download</button><button class="btn sm" data-a="print"><i class="fa-solid fa-print"></i> Print</button><button class="btn sm danger" data-a="rm"><i class="fa-solid fa-trash"></i></button>` : '');
+  $('#bt_photo').innerHTML = mk('photo', !!F.photoUrl);
+  $('#bt_aad').innerHTML = mk('aad', !!F.aadUrl);
+  $$('#bt_photo [data-a]').forEach(b => b.onclick = () => formDocAct('photo', b.dataset.a));
+  $$('#bt_aad [data-a]').forEach(b => b.onclick = () => formDocAct('aad', b.dataset.a));
+}
+function formDocAct(kind, act) {
+  if (act === 'up') return $(kind === 'photo' ? '#in_photo' : '#in_aad').click();
+  if (act === 'rm') {
+    if (kind === 'photo') { F.photoBlob = null; F.photoUrl = null; F.photoRemoved = true; } else { F.aadBlob = null; F.aadUrl = null; F.aadType = null; F.aadRemoved = true; }
+    return renderDocs();
+  }
+  const url = kind === 'photo' ? F.photoUrl : F.aadUrl;
+  const type = kind === 'photo' ? 'image/jpeg' : F.aadType;
+  const ext = kind === 'photo' ? 'jpg' : (F.aadExt || 'jpg');
+  fileAct({ url, type }, `${F.appNo || 'customer'}_${safe($('#f_name').value)}_${kind === 'photo' ? 'Photo' : 'Aadhaar'}.${ext}`, kind === 'photo' ? 'Photo' : 'Aadhaar copy', act);
+}
+$('#in_photo').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const b = await shrink(f, 900); F.photoBlob = b; F.photoUrl = URL.createObjectURL(b); F.photoRemoved = false; renderDocs(); }
+  catch (err) { toast('Photo padhi nahi gayi. JPG ya PNG use karein.', 'err'); }
+};
+$('#in_aad').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    if (f.type === 'application/pdf') {
+      if (f.size > 5 * 1024 * 1024) return toast('PDF 5 MB se chhoti honi chahiye', 'err');
+      F.aadBlob = f; F.aadType = 'application/pdf'; F.aadExt = 'pdf'; F.aadUrl = URL.createObjectURL(f);
+    } else {
+      const b = await shrink(f, 1800, 'image/jpeg', .88);
+      F.aadBlob = b; F.aadType = 'image/jpeg'; F.aadExt = 'jpg'; F.aadUrl = URL.createObjectURL(b);
+    }
+    F.aadRemoved = false; renderDocs();
+  } catch (err) { toast('Aadhaar file padhi nahi gayi. JPG, PNG ya PDF use karein.', 'err'); }
+};
+
+function validate(rec) {
+  if (!rec.name) { toast('Customer ka naam likhein', 'err'); $('#f_name').focus(); return false; }
+  if (rec.phone.length !== 10) { toast('Mobile number 10 digit ka hona chahiye', 'err'); $('#f_phone').focus(); return false; }
+  if (rec.email && !/^\S+@\S+\.\S+$/.test(rec.email)) { toast('Email sahi nahi hai', 'err'); $('#f_email').focus(); return false; }
+  return true;
+}
+async function saveForm() {
+  const rec = collectForm(); if (!validate(rec)) return null;
+  const btn = $('#btnSave'); busy(btn, true);
+  try {
+    const id = F.id || crypto.randomUUID();
+    const payload = {
+      id, form_date: rec.form_date, customer_id: rec.customer_id || null, status: rec.status, name: rec.name, father_name: rec.father_name || null,
+      phone: rec.phone, email: rec.email || null, address: rec.address || null, conn_type: rec.conn_type || null, plan_name: rec.plan_name || null,
+      speed: rec.speed || null, monthly_price: num(rec.monthly_price), install_charge: num(rec.install_charge), router_mac: rec.router_mac || null,
+      cpe_mac: rec.cpe_mac || null, remarks: rec.remarks || null, agreed: rec.agreed
+    };
+    // photo
+    if (F.photoBlob) { payload.photo_path = `${id}/photo.jpg`; await uploadFile('customer-docs', payload.photo_path, F.photoBlob, 'image/jpeg'); }
+    else if (F.photoRemoved) { if (F.photoPath) await sb.storage.from('customer-docs').remove([F.photoPath]); payload.photo_path = null; }
+    else payload.photo_path = F.photoPath || null;
+    // aadhaar
+    if (F.aadBlob) {
+      payload.aadhaar_path = `${id}/aadhaar.${F.aadExt}`;
+      await uploadFile('customer-docs', payload.aadhaar_path, F.aadBlob, F.aadType);
+      if (F.aadPath && F.aadPath !== payload.aadhaar_path) await sb.storage.from('customer-docs').remove([F.aadPath]);
+    } else if (F.aadRemoved) { if (F.aadPath) await sb.storage.from('customer-docs').remove([F.aadPath]); payload.aadhaar_path = null; }
+    else payload.aadhaar_path = F.aadPath || null;
+
+    const q = F.id ? sb.from('service_forms').update(payload).eq('id', id) : sb.from('service_forms').insert(payload);
+    const { data, error } = await q.select().single();
+    if (error) throw error;
+    F.id = data.id; F.appNo = data.app_no; F.photoPath = data.photo_path; F.aadPath = data.aadhaar_path;
+    F.photoBlob = null; F.aadBlob = null; F.photoRemoved = false; F.aadRemoved = false;
+    $('#f_appno_show').textContent = data.app_no; $('#editBadge').hidden = false;
+    btn.dataset.h = '<i class="fa-solid fa-floppy-disk"></i> Update';
+    toast('Saved: ' + data.app_no);
+    return data;
+  } catch (e) { console.error(e); toast('Save nahi hua: ' + (e.message || e), 'err'); return null; }
+  finally { busy(btn, false); }
+}
+$('#btnSave').onclick = saveForm;
+$('#btnReset').onclick = async () => { if (await confirmBox('Form reset kar dein? Bina save kiya data hat jayega.', 'Reset')) newForm(); };
+function needAgree(rec) { if (!rec.agreed) { toast('Pehle declaration par tick karein!', 'err'); $('#f_agree').scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; } return true; }
+$('#btnPreview').onclick = () => { const r = collectForm(); if (validate(r) && needAgree(r)) previewDoc(r); };
+$('#btnPdf').onclick = () => { const r = collectForm(); if (validate(r) && needAgree(r)) pdfDoc(r, $('#btnPdf')); };
+
+/* =====================================================================
+   PRINTED DOCUMENT
+   ===================================================================== */
+function termsList(txt) {
+  return (txt || '').split('\n').map(s => s.trim()).filter(Boolean).map(l => {
+    const i = l.indexOf(':');
+    return (i > 0 && i < 50) ? `<li><b>${esc(l.slice(0, i + 1))}</b> ${esc(l.slice(i + 1).trim())}</li>` : `<li>${esc(l)}</li>`;
+  }).join('');
+}
+function docHTML(r) {
+  const c = state.company, A = state.assets;
+  const row = (l, v, cls = '') => `<div class="dr ${cls}"><span class="dl">${l}</span><span class="dv">${esc(v) || '&nbsp;'}</span></div>`;
+  const contact = [c.gstin ? `GSTIN: ${esc(c.gstin)}` : '', c.mobile ? `Mob: ${esc(c.mobile)}` : '', c.email ? `Email: ${esc(c.email)}` : ''].filter(Boolean).join(' &nbsp;|&nbsp; ');
+  const addr = [c.address_line1, c.address_line2].filter(Boolean).map(esc).join(', ');
+  const fiber = r.conn_type === 'Fiber' ? '☑' : '☐', wl = r.conn_type === 'Wireless' ? '☑' : '☐';
+  const price = r.monthly_price !== '' && r.monthly_price != null ? '₹ ' + r.monthly_price : '';
+  const inst = r.install_charge !== '' && r.install_charge != null ? '₹ ' + r.install_charge : '';
+  let h = `<div class="doc-page">
+    <div class="d-head">
+      ${A.logo ? `<div class="d-logo"><img src="${A.logo.url}" alt=""></div>` : ''}
+      <div class="d-co">
+        <div class="nm">${esc(c.name || 'Company Name')}</div>
+        ${c.tagline ? `<div class="tg">${esc(c.tagline)}</div>` : ''}
+        ${addr ? `<div class="ln"><b>Address:</b> ${addr}</div>` : ''}
+        ${contact ? `<div class="ln">${contact}</div>` : ''}
+        ${c.customer_care ? `<div class="ln"><b>Customer Care:</b> ${esc(c.customer_care)}</div>` : ''}
+      </div>
+      <div class="d-photo">${r.photoUrl ? `<img src="${r.photoUrl}" alt="">` : 'AFFIX<br>PHOTO'}</div>
+    </div>
+    <div class="d-title"><span>App No: <b>${esc(r.app_no) || '—'}</b></span><h1>${esc(c.form_title || 'Customer Service Form')}</h1><span>Date: <b>${fmtDate(r.form_date)}</b></span></div>
+
+    <div class="d-sec">1. ग्राहक का विवरण (Customer Details)</div>
+    <div class="d-grid">
+      ${row('कस्टमर आईडी:', r.customer_id)}${row('मोबाइल नंबर:', r.phone)}
+      ${row('नाम:', r.name)}${row('पिता का नाम:', r.father_name)}
+      ${row('ईमेल:', r.email, 'full')}
+      ${row('पूरा पता:', r.address, 'full')}
+    </div>
+
+    <div class="d-sec">2. कनेक्शन का विवरण (Plan &amp; Technical Details)</div>
+    <div class="d-grid">
+      <div class="dr full"><span class="dl">कनेक्शन टाइप:</span><span class="dv">${fiber} Fiber Optics &nbsp;&nbsp;&nbsp; ${wl} Wireless</span></div>
+      ${row('प्लान का नाम:', r.plan_name)}${row('स्पीड:', r.speed)}
+      ${row('मासिक शुल्क:', price)}${row('इंस्टालेशन शुल्क:', inst)}
+      ${row('Router MAC:', r.router_mac)}${row('CPE MAC:', r.cpe_mac)}
+      ${row('Comment:', r.remarks, 'full')}
+    </div>
+
+    <div class="d-sec">3. नियम और शर्तें (Terms &amp; Conditions)</div>
+    <div class="d-terms">
+      <div><b class="h">सामान्य नियम:</b><ol>${termsList(c.terms_general)}</ol></div>
+      <div><b class="h">विशेष शर्तें:</b><ol>${termsList(c.terms_special)}</ol></div>
+    </div>
+
+    <div class="d-sec">4. घोषणा (Declaration)</div>
+    <div class="d-decl">${r.agreed ? '☑' : '☐'} ${esc(c.declaration_text || '')}</div>
+
+    <div class="d-foot">
+      <div class="d-sigs">
+        <div class="d-sig"><div class="area"></div>ग्राहक के हस्ताक्षर<small>Date: ____________________</small></div>
+        <div class="d-sig"><div class="area">
+          ${A.stamp ? `<img class="st" src="${A.stamp.url}" alt="">` : ''}${A.signature ? `<img class="sg" src="${A.signature.url}" alt="">` : ''}
+        </div>${esc(c.name || '')} अधिकृत हस्ताक्षर<small>Authorised Signatory</small></div>
+      </div>
+      <div class="d-end">This is a system generated application form.${c.customer_care ? ' Customer Care: ' + esc(c.customer_care) : ''}</div>
+    </div>
+  </div>`;
+  if (state.attachAad && r.aadUrl && !(r.aadType || '').includes('pdf')) {
+    h += `<div class="doc-page d-aad"><h2>Aadhaar Copy — ${esc(r.name)} (${esc(r.app_no) || 'New'})</h2><div class="imgbox"><img src="${r.aadUrl}" alt=""></div></div>`;
+  }
+  return h;
+}
+async function hydrate(rec) {
+  const r = { ...rec };
+  if (rec.photo_path) { const f = await getFile('customer-docs', rec.photo_path); r.photoUrl = f ? f.url : null; }
+  if (rec.aadhaar_path) { const f = await getFile('customer-docs', rec.aadhaar_path); if (f) { r.aadUrl = f.url; r.aadType = f.type; } }
+  return r;
+}
+async function printDoc(r) {
+  const root = $('#printRoot'); root.innerHTML = docHTML(r); await imagesReady(root);
+  window.print();
+}
+window.addEventListener('afterprint', () => { $('#printRoot').innerHTML = ''; });
+async function pdfDoc(r, btn) {
+  busy(btn, true);
+  const holder = document.createElement('div'); holder.className = 'pdf-holder'; holder.innerHTML = docHTML(r);
+  document.body.appendChild(holder);
+  try {
+    await imagesReady(holder);
+    await html2pdf().set({
+      margin: 0, filename: `${r.app_no || 'Form'}_${safe(r.name)}.pdf`, image: { type: 'jpeg', quality: .97 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css'] }
+    }).from(holder).save();
+  } catch (e) { console.error(e); toast('PDF nahi bani: ' + (e.message || e), 'err'); }
+  holder.remove(); busy(btn, false);
+}
+function previewDoc(r) {
+  const hasImgAad = r.aadUrl && !(r.aadType || '').includes('pdf');
+  const m = openModal(`<div class="mh"><h3>Form preview</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        ${hasImgAad ? `<label style="font-size:13px;cursor:pointer"><input type="checkbox" id="pv_att" ${state.attachAad ? 'checked' : ''}> Aadhaar copy page 2 me lagayein</label>` : ''}
+        <button class="btn sm primary" id="pv_print"><i class="fa-solid fa-print"></i> Print</button>
+        <button class="btn sm" id="pv_pdf"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+        <button class="xbtn" data-close>&times;</button></div></div>
+      <div class="prevwrap"><div id="pv_doc" style="width:210mm;transform-origin:top left"></div></div>`, 'xl');
+  const draw = () => {
+    const d = $('#pv_doc', m.box); d.innerHTML = docHTML(r);
+    const w = $('.prevwrap', m.box).clientWidth - 28, full = 793.7, s = Math.min(1, w / full);
+    d.style.transform = `scale(${s})`; $('.prevwrap', m.box).style.height = ''; d.parentElement.style.height = (d.scrollHeight * s) + 'px';
+  };
+  draw();
+  const att = $('#pv_att', m.box); if (att) att.onchange = () => { state.attachAad = att.checked; draw(); };
+  $('#pv_print', m.box).onclick = () => printDoc(r);
+  $('#pv_pdf', m.box).onclick = e => pdfDoc(r, e.currentTarget);
+}
+$('#btnBlank').onclick = () => printDoc({ form_date: today(), status: '', agreed: false });
+
+/* ---- single-file actions (view / download / print) ---- */
+function fileAct(item, fname, label, act) {
+  if (!item || !item.url) return toast('File uplabdh nahi hai', 'err');
+  if (act === 'dl') return triggerDownload(item.url, fname);
+  if (act === 'view') {
+    const isPdf = (item.type || '').includes('pdf');
+    const m = openModal(`<div class="mh"><h3>${esc(label)}</h3><div style="display:flex;gap:8px;align-items:center">
+      <a class="btn sm" href="${item.url}" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square"></i> Open</a>
+      <button class="btn sm" id="vw_dl"><i class="fa-solid fa-download"></i> Download</button>
+      <button class="btn sm primary" id="vw_pr"><i class="fa-solid fa-print"></i> Print</button>
+      <button class="xbtn" data-close>&times;</button></div></div>
+      <div class="mbd viewer">${isPdf ? `<iframe src="${item.url}"></iframe>` : `<img src="${item.url}" alt="">`}</div>`, 'wide');
+    $('#vw_dl', m.box).onclick = () => triggerDownload(item.url, fname);
+    $('#vw_pr', m.box).onclick = () => fileAct(item, fname, label, 'print');
+    return;
+  }
+  if (act === 'print') {
+    if ((item.type || '').includes('pdf')) {
+      const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; fr.src = item.url;
+      fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.open(item.url, '_blank'); } setTimeout(() => fr.remove(), 60000); };
+      document.body.appendChild(fr);
+    } else {
+      const root = $('#printRoot'); root.innerHTML = `<div class="img-print"><img src="${item.url}" alt=""></div>`;
+      imagesReady(root).then(() => window.print());
+    }
+  }
+}
+async function recFileAct(rec, kind, act) {
+  const path = kind === 'photo' ? rec.photo_path : rec.aadhaar_path;
+  if (!path) return toast('Yeh file upload nahi hui', 'err');
+  const f = await getFile('customer-docs', path); if (!f) return toast('File load nahi ho payi', 'err');
+  const lab = kind === 'photo' ? 'Photo' : 'Aadhaar copy';
+  fileAct(f, `${rec.app_no || 'customer'}_${safe(rec.name)}_${kind === 'photo' ? 'Photo' : 'Aadhaar'}.${path.split('.').pop()}`, lab, act);
+}
+
+/* =====================================================================
+   CUSTOMERS
+   ===================================================================== */
+let searchT;
+$('#c_search').oninput = () => { clearTimeout(searchT); searchT = setTimeout(() => loadCustomers(true), 350); };
+$('#c_conn').onchange = $('#c_status').onchange = () => loadCustomers(true);
+$('#btnMore').onclick = () => loadCustomers(false);
+async function loadCustomers(reset) {
+  if (reset) { state.page = 0; state.customers = []; $('#c_body').innerHTML = '<tr><td colspan="7" class="empty"><span class="spin"></span></td></tr>'; }
+  let q = sb.from('service_forms').select('*', { count: 'exact' }).order('created_at', { ascending: false });
+  const s = $('#c_search').value.trim().replace(/[,()%*]/g, ' ');
+  if (s) q = q.or(['name', 'phone', 'app_no', 'customer_id', 'father_name'].map(f => `${f}.ilike.%${s}%`).join(','));
+  if ($('#c_conn').value) q = q.eq('conn_type', $('#c_conn').value);
+  if ($('#c_status').value) q = q.eq('status', $('#c_status').value);
+  const { data, error, count } = await q.range(state.page * PAGE, state.page * PAGE + PAGE - 1);
+  if (error) { $('#c_body').innerHTML = `<tr><td colspan="7" class="empty">${esc(error.message)}</td></tr>`; return; }
+  state.customers = state.customers.concat(data || []); state.count = count || 0; state.page++;
+  renderCustomers();
+}
+function renderCustomers() {
+  const b = $('#c_body');
+  if (!state.customers.length) { b.innerHTML = '<tr><td colspan="7" class="empty">Koi customer nahi mila. "New" se pehla application banayein.</td></tr>'; $('#c_more').hidden = true; return; }
+  b.innerHTML = state.customers.map(c => `<tr data-id="${c.id}">
+    <td><b>${esc(c.app_no)}</b>${c.customer_id ? `<div class="sub">ID: ${esc(c.customer_id)}</div>` : ''}</td>
+    <td><span class="nm" data-act="view">${esc(c.name)}</span><div class="sub">${esc(c.father_name || '')}</div></td>
+    <td>${esc(c.phone)}</td>
+    <td>${esc(c.plan_name || '-')}<div class="sub">${esc(c.conn_type || '')} ${c.monthly_price != null ? '· ' + rupee(c.monthly_price) : ''}</div></td>
+    <td>${fmtDate(c.form_date)}</td>
+    <td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+    <td><div class="acts">
+      <button class="icon-btn" title="View" data-act="view"><i class="fa-solid fa-eye"></i></button>
+      <button class="icon-btn" title="Edit" data-act="edit"><i class="fa-solid fa-pen"></i></button>
+      <button class="icon-btn" title="Print form" data-act="print"><i class="fa-solid fa-print"></i></button>
+      <button class="icon-btn" title="Download PDF" data-act="pdf"><i class="fa-solid fa-file-pdf"></i></button>
+      <button class="icon-btn danger" title="Delete" data-act="del"><i class="fa-solid fa-trash"></i></button>
+    </div></td></tr>`).join('');
+  $('#c_more').hidden = state.customers.length >= state.count;
+}
+$('#c_body').addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const rec = state.customers.find(c => c.id === el.closest('tr').dataset.id); if (!rec) return;
+  rowAct(rec, el.dataset.act, el);
+});
+async function rowAct(rec, act, btn) {
+  if (act === 'view') return viewCustomer(rec);
+  if (act === 'edit') { go('form'); await setForm(rec); return; }
+  if (act === 'print') { const r = await hydrate(rec); return printDoc(r); }
+  if (act === 'pdf') { const r = await hydrate(rec); return pdfDoc(r, btn); }
+  if (act === 'del') {
+    if (!await confirmBox(`<b>${esc(rec.name)}</b> (${esc(rec.app_no)}) ka record, photo aur Aadhaar copy hamesha ke liye delete ho jayega.`)) return;
+    const paths = [rec.photo_path, rec.aadhaar_path].filter(Boolean);
+    if (paths.length) await sb.storage.from('customer-docs').remove(paths);
+    paths.forEach(p => dropCache('customer-docs', p));
+    const { error } = await sb.from('service_forms').delete().eq('id', rec.id);
+    if (error) return toast('Delete nahi hua: ' + error.message, 'err');
+    toast('Deleted'); state.customers = state.customers.filter(c => c.id !== rec.id); state.count--; renderCustomers();
+    $$('.ov').forEach(o => o.remove()); modals.length = 0;
+  }
+}
+async function viewCustomer(rec) {
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '';
+  const docCard = (kind, title, icon, path) => `<div class="docbox"><h5><i class="fa-solid ${icon}"></i> ${title}</h5>
+    <div class="docprev" id="vc_${kind}">${path ? '<span class="spin"></span>' : '<div><i class="fa-regular fa-image"></i>Not uploaded</div>'}</div>
+    ${path ? `<div class="docbtns"><button class="btn sm" data-d="${kind}:view"><i class="fa-solid fa-eye"></i> View</button><button class="btn sm" data-d="${kind}:dl"><i class="fa-solid fa-download"></i> Download</button><button class="btn sm" data-d="${kind}:print"><i class="fa-solid fa-print"></i> Print</button></div>` : ''}</div>`;
+  const m = openModal(`<div class="mh"><h3>${esc(rec.name)} <span class="badge ${esc(rec.status)}" style="margin-left:6px">${esc(rec.status)}</span></h3><button class="xbtn" data-close>&times;</button></div>
+    <div class="mbd">
+      <div class="docs" style="margin-bottom:18px">${docCard('photo', 'Customer photo', 'fa-user', rec.photo_path)}${docCard('aad', 'Aadhaar copy', 'fa-id-card', rec.aadhaar_path)}</div>
+      <dl class="kv">
+        ${row('App No', rec.app_no)}${row('Customer ID', rec.customer_id)}${row('Date', fmtDate(rec.form_date))}
+        ${row('Father name', rec.father_name)}${row('Mobile', rec.phone)}${row('Email', rec.email)}${row('Address', rec.address)}
+        ${row('Connection', rec.conn_type)}${row('Plan', [rec.plan_name, rec.speed].filter(Boolean).join(' · '))}
+        ${row('Monthly charge', rec.monthly_price != null ? rupee(rec.monthly_price) : '')}${row('Installation', rec.install_charge != null ? rupee(rec.install_charge) : '')}
+        ${row('Router MAC', rec.router_mac)}${row('CPE MAC', rec.cpe_mac)}${row('Comment', rec.remarks)}
+      </dl>
+    </div>
+    <div class="mf">
+      <button class="btn" id="vc_print"><i class="fa-solid fa-print"></i> Print form</button>
+      <button class="btn" id="vc_pdf"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+      <button class="btn" id="vc_edit"><i class="fa-solid fa-pen"></i> Edit</button>
+      <button class="btn danger" id="vc_del"><i class="fa-solid fa-trash"></i></button>
+    </div>`, 'wide');
+  $$('[data-d]', m.box).forEach(b => b.onclick = () => { const [k, a] = b.dataset.d.split(':'); recFileAct(rec, k, a); });
+  $('#vc_print', m.box).onclick = async () => printDoc(await hydrate(rec));
+  $('#vc_pdf', m.box).onclick = async e => pdfDoc(await hydrate(rec), e.currentTarget);
+  $('#vc_edit', m.box).onclick = async () => { m.close(); go('form'); await setForm(rec); };
+  $('#vc_del', m.box).onclick = () => rowAct(rec, 'del');
+  // thumbnails
+  if (rec.photo_path) getFile('customer-docs', rec.photo_path).then(f => { const el = $('#vc_photo', m.box); if (el) el.innerHTML = f ? `<img src="${f.url}" alt="">` : 'Load failed'; });
+  if (rec.aadhaar_path) getFile('customer-docs', rec.aadhaar_path).then(f => { const el = $('#vc_aad', m.box); if (el) el.innerHTML = !f ? 'Load failed' : f.type.includes('pdf') ? '<div><i class="fa-solid fa-file-pdf" style="color:#c62828"></i>PDF</div>' : `<img src="${f.url}" alt="">`; });
+}
+
+/* =====================================================================
+   DASHBOARD
+   ===================================================================== */
+async function loadDashboard() {
+  const { data } = await sb.from('service_forms').select('id,app_no,name,phone,conn_type,plan_name,monthly_price,status,form_date,created_at').order('created_at', { ascending: false }).limit(5000);
+  const rows = data || [], ym = today().slice(0, 7);
+  const active = rows.filter(r => r.status === 'Active');
+  const stat = (n, l, cls = '') => `<div class="stat ${cls}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  $('#stats').innerHTML = stat(rows.length, 'Total customers') + stat(rows.filter(r => (r.form_date || '').startsWith(ym)).length, 'New this month') +
+    stat(active.length, 'Active connections') + stat(rupee(active.reduce((a, r) => a + (+r.monthly_price || 0), 0)), 'Monthly billing (active)', 'hl');
+  $('#recent').innerHTML = rows.length ? `<table class="tbl" style="min-width:0"><tbody>${rows.slice(0, 6).map(r => `<tr data-id="${r.id}" style="cursor:pointer"><td><b>${esc(r.name)}</b><div class="sub">${esc(r.app_no)} · ${esc(r.phone)}</div></td><td>${esc(r.plan_name || '')}</td><td><span class="badge ${esc(r.status)}">${esc(r.status)}</span></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Abhi koi application nahi hai.</div>';
+  $$('#recent tr').forEach(tr => tr.onclick = async () => { const { data: rec } = await sb.from('service_forms').select('*').eq('id', tr.dataset.id).single(); if (rec) viewCustomer(rec); });
+  const by = (key) => { const m = {}; rows.forEach(r => { const k = r[key] || 'Other'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const bars = (arr, cls) => arr.map(([k, v]) => `<div class="bar-row"><div class="t"><span>${esc(k)}</span><b>${v}</b></div><div class="bar ${cls}"><i style="width:${rows.length ? v / rows.length * 100 : 0}%"></i></div></div>`).join('') || '<div class="muted">No data</div>';
+  $('#breakdown').innerHTML = '<div class="muted" style="margin-bottom:8px">By connection</div>' + bars(by('conn_type'), 'o') + '<div class="muted" style="margin:16px 0 8px">By plan</div>' + bars(by('plan_name'), '');
+}
+
+/* =====================================================================
+   SETTINGS
+   ===================================================================== */
+const BRAND = [['logo', 'Company logo', 'logo'], ['signature', 'Admin signature', 'signature'], ['stamp', 'Company stamp', 'stamp']];
+function renderSettings() {
+  const c = state.company, v = (id, val) => $('#' + id).value = val ?? '';
+  v('s_name', c.name); v('s_tagline', c.tagline); v('s_addr1', c.address_line1); v('s_addr2', c.address_line2); v('s_gst', c.gstin);
+  v('s_mobile', c.mobile); v('s_email', c.email); v('s_care', c.customer_care); v('s_title', c.form_title); v('s_prefix', c.app_prefix);
+  v('s_tg', c.terms_general); v('s_ts', c.terms_special); v('s_decl', c.declaration_text);
+  renderBrand(); renderPlans();
+}
+function renderBrand() {
+  $('#brandGrid').innerHTML = BRAND.map(([k, t]) => `<div class="bx"><h5>${t}</h5>
+    <div class="pv">${state.assets[k] ? `<img src="${state.assets[k].url}" alt="">` : 'Not uploaded'}</div>
+    <div class="bb"><button class="btn sm primary" data-up="${k}"><i class="fa-solid fa-upload"></i> ${state.assets[k] ? 'Change' : 'Upload'}</button>
+    ${state.assets[k] ? `<button class="btn sm danger" data-rm="${k}"><i class="fa-solid fa-trash"></i></button>` : ''}</div>
+    <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-in="${k}"></div>`).join('');
+  $$('[data-up]').forEach(b => b.onclick = () => $(`[data-in=${b.dataset.up}]`).click());
+  $$('[data-in]').forEach(i => i.onchange = () => uploadBrand(i.dataset.in, i.files[0]));
+  $$('[data-rm]').forEach(b => b.onclick = () => removeBrand(b.dataset.rm));
+}
+async function uploadBrand(k, file) {
+  if (!file) return;
+  try {
+    const keepPng = file.type === 'image/png';
+    const blob = await shrink(file, k === 'logo' ? 800 : 700, keepPng ? 'image/png' : 'image/jpeg', .9);
+    const ext = keepPng ? 'png' : 'jpg', path = `${k}.${ext}`, old = state.company[k + '_path'];
+    await uploadFile('company-assets', path, blob, blob.type);
+    if (old && old !== path) { await sb.storage.from('company-assets').remove([old]); dropCache('company-assets', old); }
+    const { error } = await sb.from('form_settings').upsert({ id: 1, [k + '_path']: path });
+    if (error) throw error;
+    state.company[k + '_path'] = path; state.assets[k] = await getFile('company-assets', path);
+    renderBrand(); applyBrand(); toast('Uploaded');
+  } catch (e) { console.error(e); toast('Upload nahi hua: ' + (e.message || e), 'err'); }
+}
+async function removeBrand(k) {
+  const p = state.company[k + '_path']; if (!p) return;
+  await sb.storage.from('company-assets').remove([p]); dropCache('company-assets', p);
+  await sb.from('form_settings').upsert({ id: 1, [k + '_path']: null });
+  state.company[k + '_path'] = null; state.assets[k] = null; renderBrand(); applyBrand(); toast('Removed');
+}
+$('#btnSaveCo').onclick = async e => {
+  const g = id => $('#' + id).value.trim(), btn = e.currentTarget; busy(btn, true);
+  const row = { id: 1, name: g('s_name'), tagline: g('s_tagline'), address_line1: g('s_addr1'), address_line2: g('s_addr2'), gstin: g('s_gst'), mobile: g('s_mobile'),
+    email: g('s_email'), customer_care: g('s_care'), form_title: g('s_title') || 'Customer Service Form', app_prefix: g('s_prefix') || 'SZ-',
+    terms_general: $('#s_tg').value, terms_special: $('#s_ts').value, declaration_text: g('s_decl') };
+  const { error } = await sb.from('form_settings').upsert(row);
+  busy(btn, false);
+  if (error) return toast('Save nahi hua: ' + error.message, 'err');
+  Object.assign(state.company, row); applyBrand(); $('#declText').textContent = row.declaration_text; toast('Company settings saved');
+};
+let planDraft = [];
+function renderPlans() {
+  planDraft = state.plans.map(p => ({ ...p }));
+  drawPlans();
+}
+function drawPlans() {
+  $('#planRows').innerHTML = planDraft.map((p, i) => `<div class="plan-row" data-i="${i}">
+    <input type="text" data-k="name" value="${esc(p.name)}" placeholder="LITE PLAN"><input type="text" data-k="speed" value="${esc(p.speed)}" placeholder="30 Mbps">
+    <input type="number" data-k="price" value="${p.price ?? ''}" placeholder="599"><input type="checkbox" data-k="active" ${p.active ? 'checked' : ''}>
+    <button class="icon-btn danger" data-del="${i}"><i class="fa-solid fa-trash"></i></button></div>`).join('');
+  $$('#planRows [data-k]').forEach(el => el.oninput = el.onchange = () => {
+    const p = planDraft[+el.closest('.plan-row').dataset.i], k = el.dataset.k;
+    p[k] = k === 'active' ? el.checked : (k === 'price' ? num(el.value) : el.value);
+  });
+  $$('#planRows [data-del]').forEach(b => b.onclick = async () => {
+    const p = planDraft[+b.dataset.del];
+    if (p.id) { if (!await confirmBox(`Plan "${esc(p.name)}" delete karein? Purane customers par asar nahi padega.`)) return; await sb.from('form_plans').delete().eq('id', p.id); }
+    planDraft.splice(+b.dataset.del, 1); await refreshPlans(); drawPlans();
+  });
+}
+async function refreshPlans() {
+  const { data } = await sb.from('form_plans').select('*').order('sort_order').order('id'); state.plans = data || []; fillPlanSelect();
+}
+$('#btnAddPlan').onclick = () => { planDraft.push({ name: '', speed: '', price: null, active: true }); drawPlans(); };
+$('#btnSavePlans').onclick = async e => {
+  const btn = e.currentTarget; busy(btn, true);
+  try {
+    const valid = planDraft.filter(p => (p.name || '').trim());
+    for (let i = 0; i < valid.length; i++) {
+      const p = valid[i], row = { name: p.name.trim(), speed: (p.speed || '').trim(), price: p.price, active: !!p.active, sort_order: i };
+      const r = p.id ? await sb.from('form_plans').update(row).eq('id', p.id) : await sb.from('form_plans').insert(row);
+      if (r.error) throw r.error;
+    }
+    await refreshPlans(); renderPlans(); toast('Plans saved');
+  } catch (err) { toast('Save nahi hua: ' + (err.message || err), 'err'); }
+  busy(btn, false);
+};
+$('#btnPw').onclick = async e => {
+  const a = $('#s_pw1').value, b = $('#s_pw2').value;
+  if (a.length < 8) return toast('Password kam se kam 8 akshar ka rakhein', 'err');
+  if (a !== b) return toast('Dono password same nahi hain', 'err');
+  busy(e.currentTarget, true);
+  const { error } = await sb.auth.updateUser({ password: a });
+  busy(e.currentTarget, false);
+  if (error) return toast(error.message, 'err');
+  $('#s_pw1').value = $('#s_pw2').value = ''; toast('Password changed');
+};
+
+boot();
+<\/script>
+</body>
+</html>
+</script>
   <script>
+    const LOGIN_DOMAIN = "shanzone.app"; // Login ID "admin" => admin@shanzone.app (full email bhi chalega)
     const DEFAULT_SUPABASE_URL = "https://zobrjfquplgqiegrtnof.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvYnJqZnF1cGxncWllZ3J0bm9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MTkwNDIsImV4cCI6MjExMTE5NTA0Mn0.7tSegwPfpB9P8TGeNsVhb9l46J_b__B0gLiWdZXy830";
 
@@ -1667,6 +2343,53 @@
       buildInvoiceFromInputs();
       showToast("Company & Invoice settings saved!");
     });
+    function invItems() {
+      return [...document.querySelectorAll("#invItemsBox [data-row]")].map(r => ({
+        desc: r.querySelector(".it-desc").value.trim() || "Internet Service",
+        qty: Number(r.querySelector(".it-qty").value || 0),
+        price: Number(r.querySelector(".it-price").value || 0),
+        rate: Number(r.querySelector(".it-rate").value ?? 18)
+      }));
+    }
+    function addInvItem(it) {
+      it = it || {};
+      const defRate = String(it.rate ?? document.getElementById("invGstRate").value ?? 18);
+      const opts = INDIA_GST_SLABS.map(s => `<option value="${s.value}" ${String(s.value) === defRate ? "selected" : ""}>${s.value}%</option>`).join("");
+      const d = document.createElement("div");
+      d.dataset.row = "1";
+      d.className = "grid grid-cols-2 md:grid-cols-12 gap-2 p-3 items-center";
+      d.innerHTML = `
+        <input class="it-desc col-span-2 md:col-span-4 px-3 py-2 border border-slate-300 rounded-xl" placeholder="Item / Service (e.g. Router, Cable, Plan)" value="${esc(it.desc || "")}" oninput="buildInvoiceFromInputs()">
+        <input class="it-qty md:col-span-1 px-3 py-2 border border-slate-300 rounded-xl" type="number" min="0" step="any" value="${it.qty ?? 1}" oninput="buildInvoiceFromInputs()">
+        <input class="it-price md:col-span-2 px-3 py-2 border border-slate-300 rounded-xl" type="number" min="0" step="0.01" placeholder="Rate" value="${it.price ?? ""}" oninput="buildInvoiceFromInputs()">
+        <select class="it-rate md:col-span-2 px-2 py-2 border border-slate-300 rounded-xl bg-white" onchange="buildInvoiceFromInputs()">${opts}</select>
+        <div class="it-total md:col-span-2 text-right font-bold num">₹0.00</div>
+        <button type="button" class="md:col-span-1 text-red-600 font-bold cursor-pointer" title="Remove" onclick="this.closest('[data-row]').remove(); buildInvoiceFromInputs()">✕</button>`;
+      document.getElementById("invItemsBox").appendChild(d);
+      buildInvoiceFromInputs();
+    }
+    function setInvItems(list) {
+      document.getElementById("invItemsBox").innerHTML = "";
+      (list && list.length ? list : [{}]).forEach(addInvItem);
+    }
+    function calcInvoice(items, mode) {
+      let base = 0, gst = 0, total = 0;
+      const lines = items.map(it => {
+        const g = calcGstBreakdown(round2(it.qty * it.price), it.rate, mode);
+        base += g.base; gst += g.gst; total += g.total;
+        return { ...it, g };
+      });
+      return { lines, base: round2(base), gst: round2(gst), total: round2(total) };
+    }
+    function pickCustomerByName() {
+      const v = document.getElementById("invCustName").value.trim().toLowerCase();
+      const c = state.customers.find(x => `${x.name} (${x.phone})`.toLowerCase() === v || (x.name || "").toLowerCase() === v);
+      if (!c) return;
+      document.getElementById("invCustomerSelect").value = c.id;
+      document.getElementById("invCustName").value = c.name || "";
+      document.getElementById("invCustPhone").value = c.phone || "";
+      document.getElementById("invCustAddr").value = formatFullCustomerAddress(c);
+    }
     function autofillInvoiceFromCustomer() {
       const custId = document.getElementById("invCustomerSelect").value;
       if (!custId) return;
@@ -1675,136 +2398,83 @@
       document.getElementById("invCustName").value = c.name || "";
       document.getElementById("invCustPhone").value = c.phone || "";
       document.getElementById("invCustAddr").value = formatFullCustomerAddress(c);
-      document.getElementById("invServiceDesc").value = c.plan_name || "Broadband Internet Service (Monthly)";
-      document.getElementById("invAmountPaid").value = Number(c.amount_paid || c.plan_price || 0);
-      document.getElementById("invGstRate").value = String(c.gst_rate ?? 18);
       document.getElementById("invGstMode").value = c.gst_mode || "INCLUSIVE";
-      buildInvoiceFromInputs();
+      setInvItems([{ desc: c.plan_name || "Broadband Internet Service (Monthly)", qty: 1, price: Number(c.amount_paid || c.plan_price || 0), rate: Number(c.gst_rate ?? 18) }]);
     }
     function buildInvoiceFromInputs() {
       const comp = state.company;
+      if (!document.querySelector("#invItemsBox [data-row]")) { addInvItem({ desc: "Broadband Internet Service (Monthly)", qty: 1, price: 599 }); return; }
       const custName = document.getElementById("invCustName").value.trim() || "Walk-in Customer";
       const custPhone = document.getElementById("invCustPhone").value.trim() || "—";
       const custAddr = document.getElementById("invCustAddr").value.trim() || "—";
       const custGstin = cleanGstinText(document.getElementById("invCustGstin").value);
-      const desc = document.getElementById("invServiceDesc").value.trim() || "Internet Service";
-      const paid = Number(document.getElementById("invAmountPaid").value || 0);
-      const rate = Number(document.getElementById("invGstRate").value ?? 18);
       const mode = document.getElementById("invGstMode").value || "INCLUSIVE";
       const invDate = document.getElementById("invDate").value || new Date().toISOString().slice(0, 10);
       const taxSplit = document.getElementById("setTaxSplit")?.value || comp.default_gst_mode || "INTRA";
-      const g = calcGstBreakdown(paid, rate, mode);
+      const inv = calcInvoice(invItems(), mode);
+      document.querySelectorAll("#invItemsBox [data-row]").forEach((r, i) => r.querySelector(".it-total").textContent = `₹${inv.lines[i].g.total.toFixed(2)}`);
       const invNum = `${comp.invoice_prefix || "SWF-"}${comp.next_invoice_no || 1001}`;
       const gstClean = cleanGstinText(comp.gstin);
-      document.getElementById("printCompanyName").textContent = comp.company_name || "Shan WiFi";
-      document.getElementById("printTagline").textContent = comp.tagline || "";
-      document.getElementById("printAddress").textContent = comp.address || "";
-      document.getElementById("printContactLine").textContent = [comp.phone ? `Phone: ${comp.phone}` : "", comp.email ? `Email: ${comp.email}` : ""].filter(Boolean).join(" • ");
-      document.getElementById("printGstLine").textContent = gstClean ? `GSTIN: ${gstClean}` : "";
-      document.getElementById("printStateLine").textContent = comp.state_name ? `Place of Supply: ${comp.state_name}` : "";
-      document.getElementById("printBankInfo").textContent = comp.bank_details || "Cash / UPI / Bank Transfer";
-      document.getElementById("printFooterNote").textContent = comp.footer_note || "";
-      document.getElementById("printInvNumber").textContent = `Invoice #: ${invNum}`;
-      document.getElementById("printInvDate").textContent = `Date: ${invDate}`;
-      document.getElementById("printCustName").textContent = custName;
-      document.getElementById("printCustPhone").textContent = `Phone: ${custPhone}`;
-      document.getElementById("printCustAddr").textContent = `Address: ${custAddr}`;
-      document.getElementById("printCustGstin").textContent = `GSTIN: ${custGstin || "Unregistered / B2C"}`;
-      document.getElementById("printDescCell").textContent = desc;
-      document.getElementById("printTaxableCell").textContent = `₹${g.base.toFixed(2)}`;
-      document.getElementById("printRateCell").textContent = `${g.rate}%`;
-      document.getElementById("printGstCell").textContent = `₹${g.gst.toFixed(2)}`;
-      document.getElementById("printTotalCell").textContent = `₹${g.total.toFixed(2)}`;
-      document.getElementById("sumTaxable").textContent = `₹${g.base.toFixed(2)}`;
-      document.getElementById("sumGrandTotal").textContent = `₹${g.total.toFixed(2)}`;
-      const halfGst = round2(g.gst / 2);
-      const halfRate = round2(g.rate / 2);
-      if (taxSplit === "IGST") {
-        document.getElementById("sumTaxSplitRows").innerHTML = `
-          <div class="flex justify-between"><span>IGST (${g.rate}%):</span><span>₹${g.gst.toFixed(2)}</span></div>
-        `;
-      } else {
-        document.getElementById("sumTaxSplitRows").innerHTML = `
-          <div class="flex justify-between"><span>CGST (${halfRate}%):</span><span>₹${halfGst.toFixed(2)}</span></div>
-          <div class="flex justify-between"><span>SGST (${halfRate}%):</span><span>₹${halfGst.toFixed(2)}</span></div>
-        `;
-      }
-      const qrBox = document.getElementById("printQrBox");
-      const qrImg = document.getElementById("printQrImg");
-      if (comp.qr_code_data) {
-        qrImg.src = comp.qr_code_data;
-        qrBox.classList.remove("hidden");
-      } else {
-        qrImg.src = "";
-        qrBox.classList.add("hidden");
-      }
-      const signImg = document.getElementById("printSignImg");
-      if (comp.signature_data) {
-        signImg.src = comp.signature_data;
-        signImg.classList.remove("hidden");
-      } else {
-        signImg.src = "";
-        signImg.classList.add("hidden");
-      }
-      const stampImg = document.getElementById("printStampImg");
-      if (comp.stamp_data) {
-        stampImg.src = comp.stamp_data;
-        stampImg.classList.remove("hidden");
-      } else {
-        stampImg.src = "";
-        stampImg.classList.add("hidden");
-      }
+      const T = (id, v) => document.getElementById(id).textContent = v;
+      T("printCompanyName", comp.company_name || "Shan WiFi"); T("printTagline", comp.tagline || ""); T("printAddress", comp.address || "");
+      T("printContactLine", [comp.phone ? `Phone: ${comp.phone}` : "", comp.email ? `Email: ${comp.email}` : ""].filter(Boolean).join(" • "));
+      T("printGstLine", gstClean ? `GSTIN: ${gstClean}` : ""); T("printStateLine", comp.state_name ? `Place of Supply: ${comp.state_name}` : "");
+      T("printBankInfo", comp.bank_details || "Cash / UPI / Bank Transfer"); T("printFooterNote", comp.footer_note || "");
+      T("printInvNumber", `Invoice #: ${invNum}`); T("printInvDate", `Date: ${invDate}`);
+      T("printCustName", custName); T("printCustPhone", `Phone: ${custPhone}`); T("printCustAddr", `Address: ${custAddr}`); T("printCustGstin", `GSTIN: ${custGstin || "Unregistered / B2C"}`);
+      document.getElementById("printItemsBody").innerHTML = inv.lines.map((l, i) => `
+        <tr class="border-b border-slate-200">
+          <td class="py-2.5 px-3">${i + 1}</td><td class="py-2.5 px-3 font-semibold text-slate-900">${esc(l.desc)}</td>
+          <td class="py-2.5 px-3 text-right">${l.qty}</td><td class="py-2.5 px-3 text-right">₹${Number(l.price).toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right">₹${l.g.base.toFixed(2)}</td><td class="py-2.5 px-3 text-right">${l.rate}%</td>
+          <td class="py-2.5 px-3 text-right">₹${l.g.gst.toFixed(2)}</td><td class="py-2.5 px-3 text-right font-bold">₹${l.g.total.toFixed(2)}</td></tr>`).join("");
+      T("sumTaxable", `₹${inv.base.toFixed(2)}`); T("sumGrandTotal", `₹${inv.total.toFixed(2)}`);
+      const half = round2(inv.gst / 2);
+      const rates = [...new Set(inv.lines.map(l => l.rate))];
+      const rl = rates.length === 1 ? ` (${taxSplit === "IGST" ? rates[0] : round2(rates[0] / 2)}%)` : "";
+      document.getElementById("sumTaxSplitRows").innerHTML = taxSplit === "IGST"
+        ? `<div class="flex justify-between"><span>IGST${rl}:</span><span>₹${inv.gst.toFixed(2)}</span></div>`
+        : `<div class="flex justify-between"><span>CGST${rl}:</span><span>₹${half.toFixed(2)}</span></div><div class="flex justify-between"><span>SGST${rl}:</span><span>₹${half.toFixed(2)}</span></div>`;
+      const show = (boxId, imgId, data) => { const img = document.getElementById(imgId); img.src = data || ""; document.getElementById(boxId || imgId).classList.toggle("hidden", !data); };
+      show("printQrBox", "printQrImg", comp.qr_code_data); show("printSignImg", "printSignImg", comp.signature_data); show("printStampImg", "printStampImg", comp.stamp_data);
     }
     async function saveInvoiceToCloud() {
       const comp = state.company;
       const custId = document.getElementById("invCustomerSelect").value || null;
-      const custName = document.getElementById("invCustName").value.trim() || "Walk-in Customer";
-      const custPhone = document.getElementById("invCustPhone").value.trim();
-      const custAddr = document.getElementById("invCustAddr").value.trim();
-      const custGstin = cleanGstinText(document.getElementById("invCustGstin").value);
-      const desc = document.getElementById("invServiceDesc").value.trim() || "Internet Service";
-      const paid = Number(document.getElementById("invAmountPaid").value || 0);
-      const rate = Number(document.getElementById("invGstRate").value ?? 18);
       const mode = document.getElementById("invGstMode").value || "INCLUSIVE";
-      const invDate = document.getElementById("invDate").value || new Date().toISOString().slice(0, 10);
       const taxSplit = document.getElementById("setTaxSplit")?.value || comp.default_gst_mode || "INTRA";
-      const g = calcGstBreakdown(paid, rate, mode);
+      const items = invItems();
+      if (!items.length || !items.some(i => i.qty * i.price > 0)) return showToast("Kam se kam ek item ka rate daalein.");
+      const inv = calcInvoice(items, mode);
       const invNum = `${comp.invoice_prefix || "SWF-"}${comp.next_invoice_no || 1001}`;
-      const halfGst = round2(g.gst / 2);
+      const half = round2(inv.gst / 2);
       const record = {
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        invoice_number: invNum,
-        customer_id: custId,
-        customer_name: custName,
-        customer_phone: custPhone,
-        customer_address: custAddr,
-        customer_gstin: custGstin,
-        plan_name: desc,
-        plan_cost: 0,
-        amount_paid: paid,
-        profit_amount: 0,
-        taxable_amount: g.base,
-        gst_rate: rate,
-        cgst_amount: taxSplit === "IGST" ? 0 : halfGst,
-        sgst_amount: taxSplit === "IGST" ? 0 : halfGst,
-        igst_amount: taxSplit === "IGST" ? g.gst : 0,
-        total_with_gst: g.total,
-        invoice_date: invDate
+        invoice_number: invNum, customer_id: custId,
+        customer_name: document.getElementById("invCustName").value.trim() || "Walk-in Customer",
+        customer_phone: document.getElementById("invCustPhone").value.trim(),
+        customer_address: document.getElementById("invCustAddr").value.trim(),
+        customer_gstin: cleanGstinText(document.getElementById("invCustGstin").value),
+        plan_name: items.map(i => i.desc).join(", ").slice(0, 250), plan_cost: 0,
+        amount_paid: inv.total, profit_amount: 0, taxable_amount: inv.base,
+        gst_rate: Math.max(...items.map(i => i.rate)),
+        cgst_amount: taxSplit === "IGST" ? 0 : half, sgst_amount: taxSplit === "IGST" ? 0 : half, igst_amount: taxSplit === "IGST" ? inv.gst : 0,
+        total_with_gst: inv.total,
+        invoice_date: document.getElementById("invDate").value || new Date().toISOString().slice(0, 10),
+        items: items.map(i => ({ ...i, gst_mode: mode }))
       };
       if (supabaseClient) {
-        const { id, ...dbRec } = record;
-        const { error } = await supabaseClient.from("invoices").insert([dbRec]);
+        const { error } = await supabaseClient.from("invoices").insert([record]);
         if (error) return showToast(error.message);
         comp.next_invoice_no = Number(comp.next_invoice_no || 1001) + 1;
         await supabaseClient.from("company_settings").upsert([{ id: "default", ...comp }]);
+        const { data } = await supabaseClient.from("invoices").select("*").order("created_at", { ascending: false });
+        state.invoices = data || state.invoices;
       } else {
-        state.invoices.unshift(record);
+        state.invoices.unshift({ id: String(Date.now()), ...record });
         comp.next_invoice_no = Number(comp.next_invoice_no || 1001) + 1;
       }
       localStorage.setItem("isp_company_settings", JSON.stringify(comp));
-      syncCompanySettingsUI();
-      buildInvoiceFromInputs();
-      renderSavedInvoices();
+      syncCompanySettingsUI(); buildInvoiceFromInputs(); renderSavedInvoices();
       showToast(`Invoice ${invNum} saved!`);
     }
     function renderSavedInvoices() {
@@ -1836,11 +2506,11 @@
       document.getElementById("invCustPhone").value = inv.customer_phone || "";
       document.getElementById("invCustAddr").value = inv.customer_address || "";
       document.getElementById("invCustGstin").value = inv.customer_gstin || "";
-      document.getElementById("invServiceDesc").value = inv.plan_name || "";
-      document.getElementById("invAmountPaid").value = Number(inv.amount_paid || inv.total_with_gst || 0);
-      document.getElementById("invGstRate").value = String(inv.gst_rate ?? 18);
       document.getElementById("invDate").value = inv.invoice_date || new Date().toISOString().slice(0, 10);
-      buildInvoiceFromInputs();
+      const its = Array.isArray(inv.items) && inv.items.length ? inv.items
+        : [{ desc: inv.plan_name || "Service", qty: 1, price: Number(inv.amount_paid || inv.total_with_gst || 0), rate: Number(inv.gst_rate ?? 18), gst_mode: "INCLUSIVE" }];
+      document.getElementById("invGstMode").value = its[0].gst_mode || "INCLUSIVE";
+      setInvItems(its);
       document.getElementById("printInvNumber").textContent = `Invoice #: ${inv.invoice_number}`;
       document.getElementById("invoicePrintable").scrollIntoView({ behavior: "smooth" });
     }
@@ -1853,21 +2523,10 @@
         key: (savedKey && !savedKey.includes("YOUR_SUPABASE_ANON_PUBLIC_KEY")) ? savedKey : DEFAULT_SUPABASE_ANON_KEY
       };
     }
-    function saveSupabaseConfig() {
-      const url = document.getElementById("cfgSupaUrl").value.trim();
-      const key = document.getElementById("cfgSupaKey").value.trim();
-      if (!url || !key) return showToast("Please enter both Supabase URL and Anon Key");
-      localStorage.setItem("isp_supa_url", url);
-      localStorage.setItem("isp_supa_key", key);
-      initSupabase();
-      showToast("Supabase config saved!");
-    }
     function initSupabase() {
       const { url, key } = getSupabaseCredentials();
-      document.getElementById("cfgSupaUrl").value = url.includes("YOUR_PROJECT_ID") ? "" : url;
-      document.getElementById("cfgSupaKey").value = key.includes("YOUR_SUPABASE_ANON_PUBLIC_KEY") ? "" : key;
       if (!url || url.includes("YOUR_PROJECT_ID") || !key || key.includes("YOUR_SUPABASE_ANON_PUBLIC_KEY")) {
-        showLoginError("Setup Supabase URL & Anon Key first using 'Supabase Project Connection' below.");
+        showLoginError("Connection error");
         return;
       }
       supabaseClient = window.supabase.createClient(url, key);
@@ -1889,7 +2548,8 @@
       e.preventDefault();
       if (!supabaseClient) initSupabase();
       if (!supabaseClient) return;
-      const email = document.getElementById("loginEmail").value.trim();
+      let email = document.getElementById("loginEmail").value.trim().toLowerCase();
+      if (!email.includes("@")) email = `${email}@${LOGIN_DOMAIN}`;
       const password = document.getElementById("loginPassword").value;
       const btn = document.getElementById("loginBtn");
       btn.disabled = true;
@@ -1897,12 +2557,13 @@
       hideLoginError();
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
       btn.disabled = false;
-      btn.textContent = "Sign In to Admin Portal";
-      if (error) showLoginError(error.message);
+      btn.textContent = "Login";
+      if (error) showLoginError("Invalid ID or password");
       else onLoggedIn(data.user);
     });
     function onLoggedIn(user) {
       document.getElementById("loginScreen").classList.add("hidden");
+      document.title = (state.company.company_name || "Admin") + " | Portal";
       document.getElementById("appShell").classList.remove("hidden");
       document.getElementById("adminEmailBadge").textContent = user.email;
       setQuickDateRange("THIS_MONTH");
@@ -1934,6 +2595,10 @@
           b.classList.remove("bg-red-600", "text-white", "font-semibold");
         }
       });
+      if (tabName === "forms") {
+        const fr = document.getElementById("formsFrame");
+        if (!fr.dataset.ready) { fr.dataset.ready = "1"; fr.srcdoc = document.getElementById("formPortalSrc").textContent.replace(/<\\\/script/g, "</script"); }
+      }
       if (tabName === "reports") renderReportPreview();
       if (tabName === "invoices") buildInvoiceFromInputs();
       if (tabName === "dashboard") renderDashboard();
@@ -2004,6 +2669,7 @@
       const custOptions = state.customers.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.phone)})</option>`).join("");
       document.getElementById("devCustomer").innerHTML = `<option value="">Customer / Shop (If at Customer)</option>` + custOptions;
       document.getElementById("transferDestCustomer").innerHTML = `<option value="">-- Select Customer --</option>` + custOptions;
+      document.getElementById("invCustList").innerHTML = state.customers.map(c => `<option value="${esc(c.name)}">${esc(c.phone || "")}</option>`).join("");
       document.getElementById("invCustomerSelect").innerHTML = `<option value="">-- Custom / Walk-in Billing --</option>` + custOptions;
     }
     function getTowerName(id) {

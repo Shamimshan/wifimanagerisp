@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login</title>
+  <title>Shan WiFi — ISP Billing, Sales, Purchase & GST Suite</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -47,15 +47,35 @@
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
   <!-- ================= LOGIN SCREEN ================= -->
-  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-slate-950">
-    <form id="loginForm" class="w-full max-w-xs space-y-3" autocomplete="on">
-      <input id="loginEmail" type="text" required placeholder="Login ID" autocomplete="username" autocapitalize="off"
-        class="w-full px-4 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-600" />
-      <input id="loginPassword" type="password" required placeholder="Password" autocomplete="current-password"
-        class="w-full px-4 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-600" />
-      <button type="submit" id="loginBtn" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm cursor-pointer">Login</button>
-      <p id="loginError" class="text-xs text-red-500 font-semibold hidden text-center"></p>
-    </form>
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-red-950">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-8 border border-slate-200">
+      <div class="flex items-center gap-3.5 mb-7">
+        <div class="w-12 h-12 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xl shadow-md">
+          SW
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Shan WiFi Suite</h1>
+          <p class="text-xs text-slate-500 font-medium">ISP Billing, Sales & Purchase Ledger, GST & Network</p>
+        </div>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Admin Email</label>
+          <input id="loginEmail" type="email" required placeholder="admin@shanwifi.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600" />
+        </div>
+        <button type="submit" id="loginBtn"
+          class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition cursor-pointer shadow-sm">
+          Sign In to Admin Portal
+        </button>
+      </form>
+      <p id="loginError" class="mt-3 text-xs text-red-600 font-semibold hidden"></p>
+    </div>
   </div>
   <!-- ================= MAIN ADMIN APP ================= -->
   <div id="appShell" class="min-h-screen flex flex-col lg:flex-row hidden">
@@ -293,6 +313,473 @@
           </div>
         </div>
         <form id="customerForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Customer Name *</label>
+              <input id="custName" type="text" required placeholder="Customer Name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">PPPoE ID</label>
+              <input id="custPppoe" type="text" placeholder="e.g. shan_user01" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mobile Number *</label>
+              <input id="custPhone" type="text" required placeholder="9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Aadhaar Number (Optional)</label>
+              <input id="custAadhaar" type="text" maxlength="14" placeholder="12-digit Aadhaar (Optional)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tower</label>
+              <select id="custTower" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
+                <option value="">Select Tower (Optional)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Address / Village</label>
+              <input id="custAddress" type="text" placeholder="Village / Street / Area" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">District (Optional)</label>
+              <input id="custDistrict" type="text" placeholder="e.g. Maharajganj" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">PIN No. (Optional)</label>
+              <input id="custPin" type="text" maxlength="6" placeholder="e.g. 273301" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Registration Date (Optional)</label>
+              <input id="custRegDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Plan Name</label>
+              <input id="custPlan" type="text" placeholder="50 Mbps Monthly" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-700 mb-1">Paid by Customer (Sales ₹) *</label>
+              <input id="custPaid" oninput="updateCustFormCalc()" type="number" step="0.01" required placeholder="500" class="w-full px-3 py-2 border border-emerald-300 bg-emerald-50/30 rounded-xl text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-red-700 mb-1">Recharge Amt (Purchase ₹) *</label>
+              <input id="custPrice" oninput="updateCustFormCalc()" type="number" step="0.01" required placeholder="260" class="w-full px-3 py-2 border border-red-300 bg-red-50/30 rounded-xl text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pending Due (₹)</label>
+              <input id="custDue" type="number" step="0.01" value="0" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">India GST %</label>
+              <select id="custGstRate" onchange="updateCustFormCalc()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
+                <option value="18" selected>18% GST</option>
+                <option value="0">0% GST</option>
+                <option value="0.25">0.25% GST</option>
+                <option value="3">3% GST</option>
+                <option value="5">5% GST</option>
+                <option value="12">12% GST</option>
+                <option value="28">28% GST</option>
+                <option value="40">40% GST</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">GST Mode</label>
+              <select id="custGstMode" onchange="updateCustFormCalc()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
+                <option value="INCLUSIVE" selected>With GST</option>
+                <option value="EXCLUSIVE">Without GST (+GST)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Start Date</label>
+              <input id="custStart" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Expiry Date *</label>
+              <input id="custExpiry" type="date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs num">
+            <div id="custLiveBreakdown" class="flex flex-wrap gap-x-5 gap-y-1 text-slate-700">
+              <span>Without GST: <b>₹0.00</b></span>
+              <span>GST (18%): <b>₹0.00</b></span>
+              <span class="text-emerald-700">Sales (Paid): <b>₹0.00</b></span>
+              <span class="text-red-700">Purchase (Recharge): <b>₹0.00</b></span>
+              <span class="text-slate-900 font-bold">Net Profit: <b>₹0.00</b></span>
+            </div>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+              + Add Customer & Record Sales/Purchase
+            </button>
+          </div>
+        </form>
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
+                <th class="py-3 px-3">Customer, PPPoE & Tower</th>
+                <th class="py-3 px-3">Phone, Aadhaar & Reg. Date</th>
+                <th class="py-3 px-3">Sales (Paid), Purchase (Recharge) & Profit</th>
+                <th class="py-3 px-3">GST Breakdown</th>
+                <th class="py-3 px-3">Expiry / Status</th>
+                <th class="py-3 px-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customersTableBody" class="divide-y divide-slate-100 num"></tbody>
+          </table>
+        </div>
+      </section>
+      <!-- ================= TAB 4: SALES, PURCHASE & P&L ================= -->
+      <section id="tab-accounts" class="tab-panel hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full mb-1">Complete Profit & Loss Ledger</span>
+            <h2 class="text-xl font-extrabold text-slate-900">Sales, Purchase, Expenses & Profit Statement</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Customer Paid = <b>Sales</b> | Customer Recharge = <b>Purchase</b> | Gross Profit = Sales − Purchase | Net Profit = Gross Profit − Other Expenses</p>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="txTypeFilter" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold">
+              <option value="ALL">All Entries (Sales + Purchase + Exp)</option>
+              <option value="SALES">Sales Only (Customer Paid / Income)</option>
+              <option value="PURCHASE">Purchase Only (Recharge / Stock)</option>
+              <option value="EXPENSE">Other Operating Expenses Only</option>
+            </select>
+            <input id="pnlFrom" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
+            <span class="text-xs text-slate-400">to</span>
+            <input id="pnlTo" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
+          </div>
+        </div>
+        <!-- 4 KPI Cards for Sales, Purchase, Gross Profit & Net Profit -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 num">
+          <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-emerald-700">Total Sales (Customer Paid + Income)</div>
+            <div id="pnlSales" class="text-2xl font-black text-emerald-600 mt-1.5">₹0</div>
+            <div id="pnlSalesBase" class="text-[11px] text-slate-500 mt-1">Without GST: ₹0 | Output GST: ₹0</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-amber-700">Total Purchase (Recharge Cost)</div>
+            <div id="pnlPurchase" class="text-2xl font-black text-amber-600 mt-1.5">₹0</div>
+            <div id="pnlGrossProfit" class="text-[11px] font-bold text-slate-700 mt-1">Gross Profit (Sales − Purchase): ₹0</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-red-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-red-700">Other Operating Expenses</div>
+            <div id="pnlOtherExp" class="text-2xl font-black text-red-600 mt-1.5">₹0</div>
+            <div id="pnlTotalInputGst" class="text-[11px] text-slate-500 mt-1">Total Input GST (Purchase+Exp): ₹0</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm">
+            <div class="text-xs font-semibold text-slate-600">Net Profit (Sales − Purchase − Exp)</div>
+            <div id="pnlNet" class="text-2xl font-black text-slate-900 mt-1.5">₹0</div>
+            <div id="pnlNetGst" class="text-[11px] text-blue-700 font-semibold mt-1">Net GST Liability: ₹0</div>
+          </div>
+        </div>
+        <!-- Manual Entry Form for Sales / Purchase / Operating Expense -->
+        <form id="txForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+          <div class="text-xs font-bold text-slate-800">+ Add Manual Sales / Purchase / Expense Entry</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+            <select id="txType" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white font-bold">
+              <option value="Sales">Sales (+ Customer / Router Sale)</option>
+              <option value="Purchase" selected>Purchase (- Recharge / Stock Buy)</option>
+              <option value="Expense">Expense (- Tower Rent / Wire / Staff)</option>
+            </select>
+            <input id="txCategory" type="text" required placeholder="Category (e.g. Bulk Recharge / Tower Rent) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="txAmount" oninput="updateTxFormCalc()" type="number" step="0.01" required placeholder="Amount (₹) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <select id="txGstRate" onchange="updateTxFormCalc()" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
+              <option value="18" selected>18% GST</option>
+              <option value="0">0% GST (Exempt)</option>
+              <option value="0.25">0.25% GST</option>
+              <option value="3">3% GST</option>
+              <option value="5">5% GST</option>
+              <option value="12">12% GST</option>
+              <option value="28">28% GST</option>
+              <option value="40">40% GST</option>
+            </select>
+            <select id="txGstMode" onchange="updateTxFormCalc()" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
+              <option value="INCLUSIVE" selected>With GST (Included)</option>
+              <option value="EXCLUSIVE">Without GST (+GST Extra)</option>
+            </select>
+            <input id="txDate" type="date" required class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="txNote" type="text" placeholder="Note / Customer / Bill No." class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs num">
+            <div id="txLiveBreakdown" class="text-slate-700">
+              Without GST: <b>₹0.00</b> • GST (18%): <b>₹0.00</b> • With GST Total: <b>₹0.00</b>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+              + Save Ledger Entry
+            </button>
+          </div>
+        </form>
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
+                <th class="py-3 px-3">Date</th>
+                <th class="py-3 px-3">Ledger Type</th>
+                <th class="py-3 px-3">Category & Details</th>
+                <th class="py-3 px-3">Without GST</th>
+                <th class="py-3 px-3">GST % & Tax</th>
+                <th class="py-3 px-3">With GST Total</th>
+                <th class="py-3 px-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="txTableBody" class="divide-y divide-slate-100 num"></tbody>
+          </table>
+        </div>
+      </section>
+      <!-- ================= TAB 5: DEVICES & CAMERAS ================= -->
+      <section id="tab-devices" class="tab-panel hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">Devices, Cameras, Serials, Login & SSID/PSK</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Track and transfer Sectors, PtP, Routers, ONUs & CCTV Cameras</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="deviceSearch" oninput="renderDevices()" type="text" placeholder="Search serial, camera, MAC, SSID..."
+              class="px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs w-60" />
+            <select id="deviceTypeFilter" onchange="renderDevices()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs">
+              <option value="ALL">All Device Types</option>
+              <option value="Camera">Cameras Only</option>
+              <option value="Sector">Sectors</option>
+              <option value="PtP">PtP Links</option>
+              <option value="Router">Routers</option>
+              <option value="ONU">ONU / Fiber</option>
+              <option value="AP">Access Points</option>
+              <option value="Switch">Switch / NVR / PoE</option>
+            </select>
+          </div>
+        </div>
+        <form id="deviceForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <select id="devType" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
+              <option value="Sector">Sector</option>
+              <option value="PtP">PtP Link</option>
+              <option value="Camera">Camera (CCTV / IP)</option>
+              <option value="Router">Router</option>
+              <option value="ONU">ONU / Fiber</option>
+              <option value="AP">Access Point (AP)</option>
+              <option value="Switch">Switch / NVR / PoE</option>
+            </select>
+            <input id="devModel" type="text" required placeholder="Model (e.g. Imou Bullet 2E / LHG XL 5 ax) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devSerial" type="text" required placeholder="Serial Number *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devMac" type="text" placeholder="MAC Address" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devIp" type="text" placeholder="IP Address (Optional)" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <input id="devUser" type="text" placeholder="Login ID / Username" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devPass" type="text" placeholder="Login / Safety Code Password" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devSsid" type="text" placeholder="SSID (Sector / PtP / Camera Wi-Fi)" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devWifiPass" type="text" placeholder="Wi-Fi / Wireless Password" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <select id="devTower" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
+              <option value="">Tower (If on Tower)</option>
+            </select>
+            <input id="devInstallDate" type="date" title="Install Date" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="devCustomer" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
+              <option value="">Customer / Shop (If at Customer)</option>
+            </select>
+            <input id="devNotes" type="text" placeholder="Notes (e.g. Gate View, North Sector, 12V DC)" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+              + Save Device / Camera
+            </button>
+          </div>
+        </form>
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
+                <th class="py-3 px-3">Device / Camera & Serial</th>
+                <th class="py-3 px-3">Location & Date</th>
+                <th class="py-3 px-3">Login ID / Pass</th>
+                <th class="py-3 px-3">SSID / Wi-Fi Pass</th>
+                <th class="py-3 px-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="devicesTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+      <!-- ================= TAB 6: COMPLAINTS ================= -->
+      <section id="tab-complaints" class="tab-panel hidden space-y-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <h2 class="text-xl font-extrabold text-slate-900">Complaints & Fault Log</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Track, edit, and resolve outages, cable cuts, and camera/device faults</p>
+        </div>
+        <form id="complaintForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3">
+          <input id="compTitle" type="text" required placeholder="Issue Title (e.g. Fiber Cut / Camera Offline) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+          <select id="compTower" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
+            <option value="">Select Tower (Optional)</option>
+          </select>
+          <input id="compDetails" type="text" placeholder="Details / Device / Customer info" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+            + Log Complaint
+          </button>
+        </form>
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider">
+                <th class="py-3 px-3">Issue</th>
+                <th class="py-3 px-3">Tower / Details</th>
+                <th class="py-3 px-3">Date</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="complaintsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+      <!-- ================= TAB 7: GST INVOICE & COMPANY SETTINGS ================= -->
+      <section id="tab-invoices" class="tab-panel hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm no-print">
+          <div>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full mb-1">Tax Billing & Branding</span>
+            <h2 class="text-xl font-extrabold text-slate-900">GST Tax Invoice, PDF Print & Company Settings</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Configure logo, UPI QR code, signature, stamp & GSTIN, and generate printable/PDF GST receipts</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+              🖨️ Print / Save PDF
+            </button>
+          </div>
+        </div>
+        <details id="companySettingsDetails" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm no-print">
+          <summary class="px-5 py-4 cursor-pointer font-bold text-sm text-slate-900 flex items-center justify-between">
+            <span>🏢 Company Profile, Logo, UPI QR, Signature & Stamp Settings</span>
+            <span class="text-[11px] font-medium text-slate-500">Click to open / close</span>
+          </summary>
+          <form id="companySettingsForm" class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Company / Brand Name *</label>
+                <input id="setCompanyName" type="text" required value="Shan WiFi" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Tagline / Subtitle</label>
+                <input id="setTagline" type="text" placeholder="High-Speed Fiber & Wireless Broadband" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">GSTIN (15-digit)</label>
+                <input id="setGstin" type="text" placeholder="09ENXPS9608J1ZQ" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Invoice Prefix & Next #</label>
+                <div class="flex gap-2">
+                  <input id="setInvPrefix" type="text" value="SWF-" class="w-24 px-2.5 py-2 border border-slate-300 rounded-xl" />
+                  <input id="setInvNextNo" type="number" value="1001" class="flex-1 px-2.5 py-2 border border-slate-300 rounded-xl" />
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Contact Phone</label>
+                <input id="setPhone" type="text" placeholder="6391224488" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Email Address</label>
+                <input id="setEmail" type="email" placeholder="billing@shanwifi.com" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">State & State Code</label>
+                <input id="setState" type="text" value="Uttar Pradesh (Code: 09)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Company Address *</label>
+                <textarea id="setAddress" rows="2" placeholder="Partawal Bazar, Maharajganj, Uttar Pradesh, India" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Bank / UPI Payment Details</label>
+                <textarea id="setBankDetails" rows="2" placeholder="A/C: ... | IFSC: ... | UPI: shanwifi@upi" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <label class="block font-bold text-slate-700">1. Company Logo</label>
+                <input id="setLogoFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'logo_data', 'setLogoPreview')" class="text-[11px] w-full" />
+                <div class="flex items-center justify-between">
+                  <img id="setLogoPreview" src="" alt="Logo Preview" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
+                  <button type="button" onclick="clearAsset('logo_data', 'setLogoFile', 'setLogoPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <label class="block font-bold text-slate-700">2. UPI Payment QR Code</label>
+                <input id="setQrFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'qr_code_data', 'setQrPreview')" class="text-[11px] w-full" />
+                <div class="flex items-center justify-between">
+                  <img id="setQrPreview" src="" alt="QR Preview" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
+                  <button type="button" onclick="clearAsset('qr_code_data', 'setQrFile', 'setQrPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <label class="block font-bold text-slate-700">3. Authorized Signature</label>
+                <input id="setSignFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'signature_data', 'setSignPreview')" class="text-[11px] w-full" />
+                <div class="flex items-center justify-between">
+                  <img id="setSignPreview" src="" alt="Signature Preview" class="h-10 max-w-[96px] rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
+                  <button type="button" onclick="clearAsset('signature_data', 'setSignFile', 'setSignPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <label class="block font-bold text-slate-700">4. Company Stamp / Seal</label>
+                <input id="setStampFile" type="file" accept="image/*" onchange="handleAssetUpload(event, 'stamp_data', 'setStampPreview')" class="text-[11px] w-full" />
+                <div class="flex items-center justify-between">
+                  <img id="setStampPreview" src="" alt="Stamp Preview" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 hidden" />
+                  <button type="button" onclick="clearAsset('stamp_data', 'setStampFile', 'setStampPreview')" class="text-[11px] text-red-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-end">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Default Tax Split Type</label>
+                <select id="setTaxSplit" onchange="buildInvoiceFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white">
+                  <option value="INTRA" selected>CGST + SGST (Intra-State)</option>
+                  <option value="IGST">IGST (Inter-State)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Invoice Footer Note</label>
+                <input id="setFooterNote" type="text" value="Thank you for choosing Shan WiFi. Timely renewal ensures uninterrupted internet." class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
+                  💾 Save Company & Invoice Settings
+                </button>
+              </div>
+            </div>
+          </form>
+        </details>
+        <!-- Invoice Builder Card -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 text-xs no-print">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-sm text-slate-900">1. Build GST Invoice</h3>
+            <div class="flex items-center gap-2">
+              <label class="font-semibold text-slate-600">Select Customer:</label>
+              <select id="invCustomerSelect" onchange="autofillInvoiceFromCustomer()" class="px-3 py-1.5 border border-slate-300 rounded-xl bg-white min-w-[220px]">
+                <option value="">-- Custom / Walk-in Billing --</option>
+              </select>
+            </div>
+          </div>
+          <datalist id="invCustList"></datalist>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Billed To Name * <span class="font-normal text-slate-400">(type karein ya list se chunein)</span></label>
+              <input id="invCustName" list="invCustList" oninput="pickCustomerByName(); buildInvoiceFromInputs()" type="text" placeholder="Customer Name" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Customer Phone</label>
+              <input id="invCustPhone" oninput="buildInvoiceFromInputs()" type="text" placeholder="Phone Number" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Customer Address</label>
+              <input id="invCustAddr" oninput="buildInvoiceFromInputs()" type="text" placeholder="Village / City / Address" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Customer GSTIN (Optional)</label>
+              <input id="invCustGstin" oninput="buildInvoiceFromInputs()" type="text" placeholder="Optional GSTIN" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
+            </div>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block font-semibold text-slate-600 mb-1">GST Mode</label>
@@ -2035,7 +2522,6 @@ boot();
 </html>
 </script>
   <script>
-    const LOGIN_DOMAIN = "shanzone.app"; // Login ID "admin" => admin@shanzone.app (full email bhi chalega)
     const DEFAULT_SUPABASE_URL = "https://zobrjfquplgqiegrtnof.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvYnJqZnF1cGxncWllZ3J0bm9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MTkwNDIsImV4cCI6MjExMTE5NTA0Mn0.7tSegwPfpB9P8TGeNsVhb9l46J_b__B0gLiWdZXy830";
 
@@ -2548,8 +3034,7 @@ boot();
       e.preventDefault();
       if (!supabaseClient) initSupabase();
       if (!supabaseClient) return;
-      let email = document.getElementById("loginEmail").value.trim().toLowerCase();
-      if (!email.includes("@")) email = `${email}@${LOGIN_DOMAIN}`;
+      const email = document.getElementById("loginEmail").value.trim();
       const password = document.getElementById("loginPassword").value;
       const btn = document.getElementById("loginBtn");
       btn.disabled = true;
@@ -2557,13 +3042,12 @@ boot();
       hideLoginError();
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
       btn.disabled = false;
-      btn.textContent = "Login";
-      if (error) showLoginError("Invalid ID or password");
+      btn.textContent = "Sign In to Admin Portal";
+      if (error) showLoginError(error.message);
       else onLoggedIn(data.user);
     });
     function onLoggedIn(user) {
       document.getElementById("loginScreen").classList.add("hidden");
-      document.title = (state.company.company_name || "Admin") + " | Portal";
       document.getElementById("appShell").classList.remove("hidden");
       document.getElementById("adminEmailBadge").textContent = user.email;
       setQuickDateRange("THIS_MONTH");

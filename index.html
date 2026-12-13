@@ -59,6 +59,19 @@ header.lg\:hidden{background:#06172e!important}
 body{background-color:#eef3fa}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+#tab-agents .panel{background:#fff;border:1px solid #dbe5f3;border-radius:1.25rem;padding:1.25rem;box-shadow:0 8px 24px -18px #0a2a5e55}
+#tab-agents .fld{width:100%;border:1px solid #cbd5e1;border-radius:.75rem;padding:.55rem .8rem;background:#fff;font-size:.875rem}
+#tab-agents .chk,.fixed .chk{display:flex;gap:.5rem;align-items:center;padding:.5rem .7rem;border:1px solid #dbe5f3;border-radius:.75rem;cursor:pointer}
+.chk input{accent-color:#0b5ed7;width:1rem;height:1rem}
+.fixed .panel{background:#fff;border-radius:1.25rem;padding:1.25rem}.fixed .fld{width:100%;border:1px solid #cbd5e1;border-radius:.75rem;padding:.55rem .8rem;font-size:.875rem}
+.btn{padding:.6rem 1.1rem;border-radius:.75rem;font-weight:700}
+.arc{animation:draw 1.2s cubic-bezier(.3,.8,.3,1)}@keyframes draw{from{stroke-dasharray:0 100}}
+.pole{width:100%;max-width:34px;border-radius:999px 999px 6px 6px;transform-origin:bottom;animation:grow .9s cubic-bezier(.3,1.3,.5,1) both}@keyframes grow{from{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
   <!-- ================= LOGIN SCREEN ================= -->
@@ -141,6 +154,9 @@ body{background-color:#eef3fa}
           </button>
           <button data-tab="villages" onclick="switchTab('villages')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
             <span>📍</span> Villages / OLT Codes
+          </button>
+          <button data-tab="agents" onclick="switchTab('agents')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
+            <span>🧑‍💼</span> Agents & Commission
           </button>
           <button data-tab="forms" onclick="switchTab('forms')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
             <span>📝</span> Service Forms
@@ -993,6 +1009,13 @@ body{background-color:#eef3fa}
             <tbody id="vilBody" class="divide-y divide-slate-100"></tbody></table></div>
           <div id="vilMoreBox" class="text-center text-xs text-slate-500 pt-1"></div>
         </div>
+      </section>
+      <section id="tab-agents" class="tab-panel hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div><h2 class="text-xl font-extrabold text-slate-900">Shan WiFi Agent</h2><p class="text-xs text-slate-500 mt-0.5">Agents, users, commission, ledger aur PDF reports</p></div>
+          <div id="ag-nav" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="ag-body"></div>
       </section>
       <section id="tab-forms" class="tab-panel hidden space-y-4">
         <div class="no-print bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -3283,7 +3306,7 @@ boot();
     }
     function showToast(msg) {
       const t = document.getElementById("toast");
-      t.textContent = String(msg).includes("customers_pppoe_unique") ? "❌ Ye PPPoE ID pehle se use me hai (duplicate)." : String(msg).includes("pppoe_id_used_before") ? "❌ Ye PPPoE ID pehle kisi customer ko mil chuki hai (delete ke baad bhi dobara nahi milti). Naya ID chunein." : String(msg).includes("villages_olt_code") ? "❌ Ye OLT code pehle se use me hai." : msg;
+      t.textContent = String(msg).includes("customers_pppoe_unique") ? "❌ Ye PPPoE ID pehle se use me hai (duplicate)." : String(msg).includes("villages_olt_code") ? "❌ Ye OLT code pehle se use me hai." : msg;
       t.classList.remove("hidden");
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => t.classList.add("hidden"), 3800);
@@ -3542,7 +3565,7 @@ boot();
     async function loadAllVillages() {
       let all = [], from = 0;
       for (;;) {
-        const { data, error } = await supabaseClient.from("villages").select("*").order("district").order("name_en").order("olt_code").range(from, from + 999);
+        const { data, error } = await supabaseClient.from("villages").select("*").order("district").order("name_en").range(from, from + 999);
         if (error || !data) break;
         all = all.concat(data); if (data.length < 1000) break; from += 1000;
       }
@@ -3571,81 +3594,36 @@ boot();
     }
     function fillPppoeVillageSelect() {}
     function vilPick() {
-      const raw = document.getElementById("custVillageSearch").value.trim(), q = raw.toLowerCase(), box = document.getElementById("custVillageList");
+      const q = document.getElementById("custVillageSearch").value.trim().toLowerCase(), box = document.getElementById("custVillageList");
       document.getElementById("custVillage").value = "";
       if (!q) { box.classList.add("hidden"); return; }
-      const rank = (v) => {
-        const c = (v.olt_code || "").toLowerCase(), n = (v.name_en || "").toLowerCase();
-        if (c === q) return 0; if (n === q) return 1; if (c.startsWith(q)) return 2; if (n.startsWith(q)) return 3;
-        if (n.includes(q)) return 4; if ((v.name_hi || "").includes(raw)) return 5; if ((v.district || "").toLowerCase().includes(q)) return 6; return 99;
-      };
-      const hits = state.villages.map(v => [rank(v), v]).filter(x => x[0] < 99).sort((a, b) => a[0] - b[0] || String(a[1].name_en).localeCompare(String(b[1].name_en))).slice(0, 25).map(x => x[1]);
+      const hits = state.villages.filter(v => (v.olt_code || "").toLowerCase().startsWith(q) || (v.name_en || "").toLowerCase().includes(q) || (v.name_hi || "").includes(q)).slice(0, 15);
       box.innerHTML = hits.length ? hits.map(v => `<div class="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100" onmousedown="vilChoose('${v.olt_code}')"><b class="font-mono text-blue-700">${esc(v.olt_code)}</b> — ${esc(v.name_en)} ${v.name_hi ? "(" + esc(v.name_hi) + ")" : ""}<div class="text-[10px] text-slate-500">${esc(v.district || "")}${v.pin_tehsil ? " · " + esc(v.pin_tehsil) : ""}</div></div>`).join("") : '<div class="px-3 py-2 text-slate-400">Koi gaon nahi mila — Villages tab me jodein</div>';
       box.classList.remove("hidden");
     }
     function vilChoose(code) {
       const v = villageByCode(code); if (!v) return;
       document.getElementById("custVillage").value = code;
-      document.getElementById("custVillageSearch").value = `${v.olt_code} — ${v.name_en}${v.district ? " (" + v.district + ")" : ""}`;
+      document.getElementById("custVillageSearch").value = `${v.olt_code} — ${v.name_en}`;
       document.getElementById("custVillageList").classList.add("hidden");
-      const dEl = document.getElementById("custDistrict"); if (dEl && v.district && !dEl.value.trim()) dEl.value = v.district;
-      const pEl = document.getElementById("custPin"); if (pEl && /^\d{6}$/.test(String(v.pin_tehsil || "").trim()) && !pEl.value.trim()) pEl.value = String(v.pin_tehsil).trim();
       pppoeGenerate();
     }
-    // ---- permanent registry: delete hui ID bhi dobara nahi milti ----
-    async function pppoeRegistryLookup(val) {
-      try {
-        const k = String(val || "").trim().toLowerCase(); if (!k || !supabaseClient) return null;
-        const { data, error } = await supabaseClient.from("pppoe_registry").select("owner_id,owner_name,pppoe_id").eq("pppoe_key", k).maybeSingle();
-        return error ? null : (data || null);
-      } catch (e) { return null; }
-    }
-    async function freshNextPppoeId(v) {
-      let mx = villageNextSerial(v) - 1;
-      try {
-        const { data } = await supabaseClient.from("villages").select("last_serial").eq("id", v.id).maybeSingle();
-        if (data && Number(data.last_serial) > mx) mx = Number(data.last_serial);
-      } catch (e) {}
-      let n = mx + 1, id = "";
-      for (let i = 0; i < 40; i++, n++) {
-        id = `SZ-${v.olt_code}-${String(n).padStart(3, "0")}`;
-        if (findPppoeOwner(id)) continue;
-        if (await pppoeRegistryLookup(id)) continue;
-        break;
-      }
-      return id;
-    }
-    async function pppoeGenerate() {
+    function pppoeGenerate() {
       const v = villageByCode(document.getElementById("custVillage").value); if (!v) return;
-      const inp = document.getElementById("custPppoe"), first = nextPppoeId(v);
-      inp.value = first; checkPppoe();
-      try {
-        const fresh = await freshNextPppoeId(v);
-        if (document.getElementById("custVillage").value === v.olt_code && inp.value === first && fresh && fresh !== first) { inp.value = fresh; checkPppoe(); }
-      } catch (e) {}
+      document.getElementById("custPppoe").value = nextPppoeId(v); checkPppoe();
     }
-    let _pppoeSeq = 0, _pppoeTimer = null;
-    function pppoeEvaluate(inp, msg, excludeId) {
-      if (!inp || !msg) return;
-      const val = inp.value.trim(), seq = ++_pppoeSeq; clearTimeout(_pppoeTimer);
+    function checkPppoe() {
+      const inp = document.getElementById("custPppoe"), msg = document.getElementById("custPppoeMsg"); if (!inp || !msg) return;
+      const val = inp.value.trim();
       const set = (cls, t, ring) => { msg.className = "mt-1 text-[11px] font-semibold " + cls; msg.textContent = t; inp.classList.toggle("border-red-500", ring === "bad"); inp.classList.toggle("border-emerald-500", ring === "ok"); };
       if (!val) return set("text-slate-400", "Format: SZ-GAONCODE-001", "");
-      const o = findPppoeOwner(val, excludeId);
+      const o = findPppoeOwner(val);
       if (o) return set("text-red-600", `❌ Duplicate! Ye ID pehle se use me hai — ${o.name} (${o.phone || "—"})`, "bad");
       const mt = val.toUpperCase().match(PPPOE_RE);
-      let cls = "text-emerald-600", txt = "✅ Available — ye ID abhi kisi ke paas nahi hai";
-      if (!mt) { cls = "text-amber-600"; txt = "✅ Available, par standard format (SZ-PRTCK-001) nahi hai"; }
-      else if (!villageByCode(mt[1])) { cls = "text-amber-600"; txt = `✅ Available, par code ${mt[1]} villages list me nahi hai`; }
-      set("text-slate-400", "⏳ Check ho raha hai...", "");
-      _pppoeTimer = setTimeout(async () => {
-        const r = await pppoeRegistryLookup(val);
-        if (seq !== _pppoeSeq) return;
-        if (r && String(r.owner_id) !== String(excludeId || "")) return set("text-red-600", `❌ Ye ID pehle ${r.owner_name || "kisi customer"} ko mil chuki hai (ab delete ho chuka) — dobara nahi milegi`, "bad");
-        set(cls, txt, "ok");
-      }, 250);
+      if (!mt) return set("text-amber-600", "✅ Unique hai, par standard format (SZ-PRTCK-001) nahi hai", "ok");
+      if (!villageByCode(mt[1])) return set("text-amber-600", `✅ Unique hai, par code ${mt[1]} villages list me nahi hai`, "ok");
+      set("text-emerald-600", "✅ Available — ye ID abhi kisi ke paas nahi hai", "ok");
     }
-    function checkPppoe() { pppoeEvaluate(document.getElementById("custPppoe"), document.getElementById("custPppoeMsg"), null); }
-    function checkPppoeEdit() { pppoeEvaluate(document.getElementById("editPppoe"), document.getElementById("editPppoeMsg"), document.getElementById("editId").value); }
     function vilSuggest() {
       if (vilEditId) return;
       const codeEl = document.getElementById("vilCode"); if (codeEl.dataset.touched === "1") return;
@@ -3697,7 +3675,7 @@ boot();
       let res;
       if (vilEditId) { if (!document.getElementById("vilCode").disabled) payload.olt_code = code; res = await supabaseClient.from("villages").update(payload).eq("id", vilEditId); }
       else res = await supabaseClient.from("villages").insert([{ ...payload, olt_code: code }]);
-      if (res.error) return showToast(res.error.message.includes("pin_tehsil") ? "Pehle supabase_villages_setup.sql dobara run karein (pin_tehsil column)." : res.error.message);
+      if (res.error) return showToast(res.error.message.includes("pin_tehsil") ? "Pehle supabase_villages_v2_update.sql run karein (pin_tehsil column)." : res.error.message);
       showToast(vilEditId ? "Village update ho gaya." : `Village ${code} save ho gaya.`);
       vilResetForm(); await refreshAllData();
     });
@@ -3747,10 +3725,10 @@ boot();
       const csv = "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "shan-zone-villages.csv"; a.click();
     }
-    // ================= CUSTOMERS =================
+    // ================= CUSTOMERS =================    // ================= CUSTOMERS =================
     document.getElementById("customerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      { const pid = document.getElementById("custPppoe").value.trim(); const o = pid && findPppoeOwner(pid); if (o) return showToast(`❌ PPPoE ID "${pid}" pehle se use me hai (${o.name}). Naya ID chunein.`); if (pid) { const rg = await pppoeRegistryLookup(pid); if (rg) return showToast(`❌ PPPoE ID "${pid}" pehle ${rg.owner_name || "kisi customer"} ko mil chuki hai (delete ke baad bhi dobara nahi milti). Naya ID chunein.`); } }
+      { const pid = document.getElementById("custPppoe").value.trim(); const o = pid && findPppoeOwner(pid); if (o) return showToast(`❌ PPPoE ID "${pid}" pehle se use me hai (${o.name}). Naya ID chunein.`); }
       const custName = document.getElementById("custName").value.trim();
       const pppoe = document.getElementById("custPppoe").value.trim();
       const paid = Number(document.getElementById("custPaid").value || 0);
@@ -4228,7 +4206,7 @@ boot();
         document.getElementById("editModalTitle").textContent = "Edit Customer, Sales, Purchase & GST";
         container.innerHTML = `
           <div><label class="block font-semibold mb-1">Customer Name *</label><input name="name" required value="${esc(c.name)}" class="w-full px-3 py-2 border rounded-xl" /></div>
-          <div><label class="block font-semibold mb-1">PPPoE ID</label><input name="pppoe_username" id="editPppoe" oninput="checkPppoeEdit()" autocomplete="off" value="${esc(c.pppoe_username || "")}" class="w-full px-3 py-2 border rounded-xl font-mono" /><div id="editPppoeMsg" class="mt-1 text-[11px] font-semibold text-slate-400"></div></div>
+          <div><label class="block font-semibold mb-1">PPPoE ID</label><input name="pppoe_username" value="${esc(c.pppoe_username || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Mobile Number *</label><input name="phone" required value="${esc(c.phone)}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Aadhaar Number</label><input name="aadhaar_number" value="${esc(c.aadhaar_number || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Address / Village</label><input name="address" value="${esc(c.address || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
@@ -4330,7 +4308,6 @@ boot();
         document.getElementById("editTxGstMode").value = tx.gst_mode || "INCLUSIVE";
       }
       updateEditModalCalc();
-      if (entity === "customers") checkPppoeEdit();
       const modal = document.getElementById("editModal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
@@ -4346,7 +4323,7 @@ boot();
       const id = document.getElementById("editId").value;
       const fd = new FormData(e.target);
       const raw = Object.fromEntries(fd.entries());
-      if (entity === "customers" && raw.pppoe_username && raw.pppoe_username.trim()) { const o = findPppoeOwner(raw.pppoe_username, id); if (o) return showToast(`❌ PPPoE ID "${raw.pppoe_username.trim()}" pehle se use me hai (${o.name}).`); const rg = await pppoeRegistryLookup(raw.pppoe_username); if (rg && String(rg.owner_id) !== String(id)) return showToast(`❌ PPPoE ID "${raw.pppoe_username.trim()}" pehle ${rg.owner_name || "kisi customer"} ko mil chuki hai (delete ke baad bhi dobara nahi milti).`); }
+      if (entity === "customers" && raw.pppoe_username && raw.pppoe_username.trim()) { const o = findPppoeOwner(raw.pppoe_username, id); if (o) return showToast(`❌ PPPoE ID "${raw.pppoe_username.trim()}" pehle se use me hai (${o.name}).`); }
       let payload = {};
       if (entity === "towers") {
         payload = {
@@ -5276,5 +5253,428 @@ boot();
     }
     checkSession();
   </script>
+<script>
+const A = (() => {
+  const A = { agents: [], rawUsers: [], users: [], ledger: [], sub: 'overview', q: '', lf: 'all', missing: false };
+  const T = { a: 'agent_profiles', u: 'agent_users', l: 'agent_ledger' };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const formatMoney = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+  const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const monthLabel = () => new Date().toLocaleString('default', { month: 'short', year: 'numeric' });
+  const sb = () => supabaseClient;
+  const fail = e => { showToast('❌ ' + (e.message || e)); return false; };
+  const save = async (t, row) => { const { error } = await sb().from(t).upsert(row); return error ? fail(error) : true; };
+  const del = async (t, id) => { const { error } = await sb().from(t).delete().eq('id', id); return error ? fail(error) : true; };
+  const agent = id => A.agents.find(a => a.id === id);
+  const findCust = p => { const k = String(p || '').trim().toLowerCase(); return k ? state.customers.find(c => String(c.pppoe_username || '').trim().toLowerCase() === k) : null; };
+  const isActive = c => !!c.expiry_date && c.expiry_date >= today();
+
+  function merge() {
+    A.users = A.rawUsers.map(u => {
+      const c = findCust(u.pppoe_id);
+      return c ? { ...u, name: c.name, mobile: c.phone || u.mobile, address: c.address || u.address,
+        tower_name: (c.tower_id && getTowerName(c.tower_id)) || u.tower_name, status: isActive(c) ? 'active' : 'inactive', linked: true } : u;
+    });
+  }
+  async function load() {
+    if (!sb()) return;
+    const r = await Promise.all([T.a, T.u, T.l].map(t => sb().from(t).select('*').order('created_at', { ascending: false })));
+    A.missing = r.some(x => x.error);
+    if (A.missing) return;
+    [A.agents, A.rawUsers, A.ledger] = r.map(x => x.data || []);
+    merge();
+  }
+  const stats = id => {
+    const us = A.users.filter(u => u.agent_id === id), act = us.filter(u => u.status === 'active').length, rate = Number((agent(id) || {}).rate || 0);
+    const sum = ty => A.ledger.filter(l => l.agent_id === id && l.type === ty).reduce((s, l) => s + Number(l.amount), 0);
+    const credit = sum('credit'), paid = sum('debit');
+    return { total: us.length, active: act, monthlyActiveCommission: act * rate, credit, paid, due: credit - paid };
+  };
+  const getAgentStats = stats;
+  const hasPosted = id => A.ledger.some(l => l.agent_id === id && l.type === 'credit' && String(l.note).startsWith(monthLabel() + ' Comm.'));
+
+    // --- CHARTS ---
+
+    function donut(pct, color, size = 150) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 42 42" role="img" aria-label="${pct}%">
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke="#e5eef0" stroke-width="5"/>
+        ${pct > 0 ? `<circle class="arc" cx="21" cy="21" r="15.915" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${pct} ${100 - pct}" transform="rotate(-90 21 21)"/>` : ''}
+        <text x="21" y="23.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="#06202b">${pct}%</text></svg>`;
+    }
+
+    const percent = (a, b) => b > 0 ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0;
+
+    function poles(groups, colors) {
+      const max = Math.max(1, ...groups.flatMap(g => g.values));
+      return `<div class="overflow-x-auto"><div class="flex items-end gap-3 pt-4" style="min-width:${groups.length * 70}px">` + groups.map((g, i) => `
+        <div class="flex-1 text-center min-w-0">
+          <div class="flex items-end justify-center gap-1" style="height:180px">${g.values.map((v, j) => `
+            <div class="flex-1 flex flex-col justify-end items-center h-full" title="${formatMoney(v)}">
+              <span class="text-[10px] font-bold text-slate-500">${v ? Number(v).toLocaleString('en-IN') : ''}</span>
+              <div class="pole" style="height:${Math.max(3, v / max * 155)}px;background:${colors[j]};animation-delay:${i * 80}ms"></div>
+            </div>`).join('')}</div>
+          <div class="text-xs font-semibold text-slate-600 truncate mt-2">${esc(g.label)}</div>
+        </div>`).join('') + '</div></div>';
+    }
+
+    function ringCard(title, pct, color, rows) {
+      return `<div class="panel"><h3 class="font-bold text-slate-900 mb-3">${title}</h3>
+        <div class="flex items-center justify-around flex-wrap gap-4">${donut(pct, color)}
+        <div class="space-y-2 text-sm">${rows.map(r => `<div><span class="text-slate-500">${r[0]}</span><div class="font-extrabold text-lg">${r[1]}</div></div>`).join('')}</div></div></div>`;
+    }
+
+    function renderAnalytics() {
+      const active = A.users.filter(u => u.status === 'active').length;
+      const sum = (list, type) => list.filter(l => l.type === type).reduce((s, l) => s + Number(l.amount), 0);
+      const credit = sum(A.ledger, 'credit'), paid = sum(A.ledger, 'debit');
+      const now = new Date();
+      const months = [5,4,3,2,1,0].map(n => {
+        const d = new Date(now.getFullYear(), now.getMonth() - n, 1);
+        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        const list = A.ledger.filter(l => String(l.entry_date).startsWith(key));
+        return { label: d.toLocaleString('en', { month: 'short' }), values: [sum(list, 'credit'), sum(list, 'debit')] };
+      });
+      const agents = A.agents.map(a => ({ label: a.name.split(' ')[0], values: [getAgentStats(a.id).monthlyActiveCommission] }));
+
+      $('ag-body').innerHTML =
+        ringCard('Active users', percent(active, A.users.length), '#10b981', [['Active', active], ['Inactive', A.users.length - active]]) +
+        ringCard('Commission paid', percent(paid, credit), '#f59e0b', [['Paid', formatMoney(paid)], ['Due', formatMoney(credit - paid)]]) +
+        `<div class="panel"><h3 class="font-bold text-slate-900">Monthly commission by agent</h3>${agents.length ? poles(agents, ['linear-gradient(#60a5fa,#0b5ed7)']) : '<p class="text-sm text-slate-500 mt-3">Add an agent to see this graph.</p>'}</div>
+         <div class="panel"><h3 class="font-bold text-slate-900">Last 6 months</h3>
+         <p class="text-xs text-slate-500"><span class="text-blue-600">●</span> Credit <span class="text-amber-500 ml-2">●</span> Paid</p>${poles(months, ['#0b5ed7', '#f59e0b'])}</div>`;
+    }
+
+    function renderTowers() {
+      const map = {};
+      A.users.forEach(u => {
+        const t = map[u.tower_name || 'No tower'] ||= { total: 0, active: 0 };
+        t.total++;
+        if (u.status === 'active') t.active++;
+      });
+      $('ag-body').innerHTML = Object.entries(map).map(([name, t]) => `
+        <div class="panel flex items-center gap-4">${donut(percent(t.active, t.total), '#0b5ed7', 92)}
+          <div class="min-w-0"><h3 class="font-bold text-slate-900 break-words"><i class="fa-solid fa-tower-cell text-blue-600 mr-1"></i>${esc(name)}</h3>
+          <p class="text-sm text-slate-500 mt-1">${t.active} active of ${t.total} users</p></div></div>`).join('')
+        || '<div class="panel col-span-full text-center text-slate-500">Add a Wi-Fi user with a tower name to see towers here.</div>';
+    }
+
+
+    // --- REPORTS ---
+    const dmy = iso => String(iso || '').slice(0, 10).split('-').reverse().join('/');
+    function parseDMY(v) {
+      const m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (!m) return null;
+      const d = new Date(Date.UTC(+m[3], m[2] - 1, +m[1]));
+      return d.getUTCDate() === +m[1] && d.getUTCMonth() === m[2] - 1 ? d.toISOString().slice(0, 10) : null;
+    }
+    function maskDate(el) {
+      if (el.selectionStart < el.value.length) return;
+      let v = el.value.replace(/[^\d\/]/g, '');
+      if (!v.includes('/') || /^\d{2}\/\d{3,}$/.test(v)) v = v.replace(/\//g, '').replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
+      el.value = v.slice(0, 10);
+    }
+    function setRange(kind) {
+      const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+      const f = d => [d.getDate(), d.getMonth() + 1, d.getFullYear()].map(x => String(x).padStart(2, '0')).join('/');
+      $('rp-from').value = kind === 'all' ? '' : f(new Date(y, kind === 'last' ? m - 1 : m, 1));
+      $('rp-to').value = kind === 'all' ? '' : f(kind === 'last' ? new Date(y, m, 0) : n);
+    }
+    function renderReports() {
+      const sel = $('rp-agent'), v = sel.value || 'all';
+      sel.innerHTML = '<option value="all">All agents (one page or more each)</option>' + A.agents.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+      sel.value = A.agents.some(a => a.id === v) ? v : 'all';
+    }
+
+    function buildReport() {
+      const val = id => $(id).value.trim(), on = id => $(id).checked;
+      const from = val('rp-from') ? parseDMY(val('rp-from')) : '';
+      const to = val('rp-to') ? parseDMY(val('rp-to')) : '';
+      if (from === null || to === null) return showToast('Date DD/MM/YYYY me likhein, jaise 20/12/2026', 'error');
+      if (from && to && from > to) return showToast('From date, To date se pehle honi chahiye', 'error');
+      const agents = A.agents.filter(a => val('rp-agent') === 'all' || a.id === val('rp-agent'));
+      if (!agents.length) return showToast('Pehle agent add karein', 'error');
+      if (!window.jspdf) return showToast('PDF library load nahi hui. Internet check karein.', 'error');
+      const doc = new window.jspdf.jsPDF();
+      const money = n => (true ? 'Rs. ' : "₹") + Number(n).toLocaleString('en-IN');
+      const INK = [22, 54, 60], TEAL = [13, 148, 136], DEEP = [15, 118, 110], AMBER = [245, 158, 11], GREEN = [16, 185, 129], ROSE = [244, 63, 94], ZEBRA = [240, 250, 248];
+      let y;
+
+      const sector = (cx, cy, r, a0, a1, col) => {
+        const n = Math.max(2, Math.ceil((a1 - a0) / 4)), segs = [];
+        let px = cx, py = cy;
+        for (let i = 0; i <= n; i++) {
+          const a = (a0 + (a1 - a0) * i / n - 90) * Math.PI / 180, x = cx + r * Math.cos(a), yy = cy + r * Math.sin(a);
+          segs.push([x - px, yy - py]); px = x; py = yy;
+        }
+        segs.push([cx - px, cy - py]);
+        doc.setFillColor(...col).lines(segs, cx, cy, [1, 1], 'F', true);
+      };
+      const donut = (cx, cy, r, act, ina) => {
+        const t = act + ina;
+        doc.setFillColor(...(t ? ROSE : [226, 232, 240])).circle(cx, cy, r, 'F');
+        if (t && !ina) doc.setFillColor(...GREEN).circle(cx, cy, r, 'F');
+        else if (t && act) sector(cx, cy, r, 0, act / t * 360, GREEN);
+        doc.setFillColor(255, 255, 255).circle(cx, cy, r * 0.62, 'F');
+        doc.setTextColor(...INK).setFont(undefined, 'bold').setFontSize(14).text((t ? Math.round(act / t * 100) : 0) + '%', cx, cy + 1.5, { align: 'center' });
+        doc.setFont(undefined, 'normal').setFontSize(7).text('Active', cx, cy + 6, { align: 'center' });
+      };
+      const avatar = (a, cx, cy, r) => {
+        doc.setFillColor(255, 255, 255).circle(cx, cy, r + 1.2, 'F');
+        let ok = false;
+        if (a.photo) {
+          try {
+            doc.saveGraphicsState();
+            doc.circle(cx, cy, r, null); doc.clip(); doc.discardPath();
+            doc.addImage(a.photo, /^data:image\/png/.test(a.photo) ? 'PNG' : 'JPEG', cx - r, cy - r, 2 * r, 2 * r);
+            ok = true;
+          } catch (e) { ok = false; }
+          doc.restoreGraphicsState();
+        }
+        if (!ok) doc.setTextColor(...DEEP).setFont(undefined, 'bold').setFontSize(16).text(a.name.charAt(0).toUpperCase(), cx, cy + 2, { align: 'center' });
+      };
+      const title = t => {
+        if (y > 250) { doc.addPage(); y = 18; }
+        doc.setFillColor(...AMBER).rect(14, y - 4.6, 1.8, 6.4, 'F');
+        doc.setTextColor(...INK).setFont(undefined, 'bold').setFontSize(12).text(t, 19, y);
+        doc.setFont(undefined, 'normal');
+      };
+      const base = { margin: { top: 16, bottom: 20, left: 14, right: 14 }, styles: { fontSize: 9, textColor: INK, cellPadding: 2.6, lineColor: [208, 232, 228] }, headStyles: { fillColor: DEEP, textColor: 255 }, alternateRowStyles: { fillColor: ZEBRA } };
+      const table = (t, head, body, hook) => {
+        title(t);
+        doc.autoTable({ ...base, startY: y + 3, head: [head], body, theme: 'grid', didParseCell: c => {
+          if (c.section === 'body' && ['Active', 'Inactive'].includes(c.cell.raw)) { c.cell.styles.textColor = c.cell.raw === 'Active' ? [4, 120, 87] : [190, 18, 60]; c.cell.styles.fontStyle = 'bold'; }
+          if (hook) hook(c);
+        } });
+        y = doc.lastAutoTable.finalY + 10;
+      };
+
+      agents.forEach((a, i) => {
+        if (i) doc.addPage();
+        for (let k = 0; k < 60; k++) doc.setFillColor(13 + Math.round(k * 0.3), 148 - Math.round(k * 0.55), 136 + Math.round(k * 0.15)).rect(k * 3.5, 0, 3.7, 36, 'F');
+        doc.setFillColor(...AMBER).rect(0, 36, 210, 1.8, 'F');
+        avatar(a, 22, 18, 10);
+        doc.setTextColor(255).setFont(undefined, 'bold').setFontSize(20).text('Shan WiFi Agent', 38, 16);
+        doc.setFont(undefined, 'normal').setFontSize(10.5).text(`Agent report: ${a.name}`, 38, 25);
+        doc.setFontSize(9.5).text(`Date: ${dmy(new Date().toLocaleDateString('en-CA'))}`, 196, 16, { align: 'right' });
+        doc.text(`Period: ${from ? dmy(from) : 'Start'} to ${to ? dmy(to) : 'Today'}`, 196, 25, { align: 'right' });
+        y = 50;
+        const users = A.users.filter(u => u.agent_id === a.id);
+        const active = users.filter(u => u.status === 'active').length, inactive = users.length - active;
+        if (on('rp-details')) table('Agent details', ['Name', 'Mobile', 'Address'], [[a.name, a.mobile, a.address || '-']]);
+        if (on('rp-summary')) {
+          if (y > 220) { doc.addPage(); y = 18; }
+          title('User summary (status as of today)');
+          donut(36, y + 26, 19, active, inactive);
+          const rows = [['Total users', users.length], ['Active users', active], ['Inactive users', inactive]];
+          if (on('rp-rate')) rows.push(['Rate per user', money(a.rate)], ['Monthly commission', money(active * a.rate)]);
+          doc.autoTable({ ...base, startY: y + 4, margin: { ...base.margin, left: 66 }, body: rows, theme: 'grid',
+            columnStyles: { 0: { fontStyle: 'bold', fillColor: [226, 245, 241], cellWidth: 55 } },
+            didParseCell: c => { if (c.column.index === 1 && c.row.index === 1) c.cell.styles.textColor = [4, 120, 87]; if (c.column.index === 1 && c.row.index === 2) c.cell.styles.textColor = [190, 18, 60]; } });
+          y = Math.max(doc.lastAutoTable.finalY, y + 48) + 10;
+        }
+        if (on('rp-users')) {
+          const cols = [['rp-mobile', 'Mobile', 'mobile'], ['rp-pppoe', 'PPPoE ID', 'pppoe_id'], ['rp-tower', 'Tower', 'tower_name'], ['rp-address', 'Address', 'address']].filter(c => on(c[0]));
+          const list = users.filter(u => val('rp-status') === 'all' || u.status === val('rp-status')).sort((p, q) => p.status.localeCompare(q.status));
+          table(`User list (${list.length})`, ['#', 'Name', ...cols.map(c => c[1]), 'Status'], list.map((u, n) => [n + 1, u.name, ...cols.map(c => u[c[2]] || '-'), u.status === 'active' ? 'Active' : 'Inactive']));
+        }
+        if (on('rp-ledger')) {
+          const all = A.ledger.filter(l => l.agent_id === a.id).sort((p, q) => String(p.entry_date).localeCompare(String(q.entry_date)));
+          const sign = l => (l.type === 'credit' ? 1 : -1) * Number(l.amount);
+          let bal = all.filter(l => from && l.entry_date < from).reduce((s, l) => s + sign(l), 0);
+          const rows = [['', 'Opening balance', '', '', money(bal)]];
+          all.filter(l => (!from || l.entry_date >= from) && (!to || l.entry_date <= to)).forEach(l => {
+            bal += sign(l);
+            rows.push([dmy(l.entry_date), String(l.note).replace(/₹/g, 'Rs. '), l.type === 'credit' ? money(l.amount) : '', l.type === 'debit' ? money(l.amount) : '', money(bal)]);
+          });
+          rows.push(['', 'Closing balance', '', '', money(bal)]);
+          table('Ledger', ['Date', 'Detail', 'Credit', 'Paid', 'Balance'], rows, c => {
+            if (c.section !== 'body') return;
+            if (/balance$/.test(String(c.row.raw[1]))) { c.cell.styles.fontStyle = 'bold'; c.cell.styles.fillColor = [214, 241, 236]; }
+            else if (c.column.index === 2) c.cell.styles.textColor = [4, 120, 87];
+            else if (c.column.index === 3) c.cell.styles.textColor = [190, 18, 60];
+          });
+        }
+      });
+      const pages = doc.getNumberOfPages();
+      for (let p = 1; p <= pages; p++) {
+        doc.setPage(p).setFillColor(...TEAL).rect(14, 283, 182, 0.6, 'F');
+        doc.setFontSize(9).setFont(undefined, 'normal').setTextColor(...DEEP);
+        doc.text('by Shan WiFi, Mobile: 6391224488', 14, 289);
+        doc.text(`Page ${p} of ${pages}`, 196, 289, { align: 'right' });
+      }
+      const name = (agents.length > 1 ? 'All_Agents' : agents[0].name.replace(/\W+/g, '_')) + '_Report.pdf';
+      return { doc, name, agent: agents.length === 1 ? agents[0] : null };
+    }
+    function downloadReport() { const r = buildReport(); if (r) r.doc.save(r.name); }
+    async function shareReport() {
+      const r = buildReport();
+      if (!r) return;
+      const file = new File([r.doc.output('blob')], r.name, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+      if (!r.agent) return showToast('WhatsApp ke liye ek agent select karein', 'error');
+      r.doc.save(r.name);
+      let num = r.agent.mobile.replace(/\D/g, '');
+      if (num.length === 10) num = '91' + num;
+      window.open(`https://wa.me/${num}?text=${encodeURIComponent('Aapki Shan WiFi report. PDF attach kar raha hoon.')}`, '_blank');
+    }
+
+
+
+  // ---------- UI ----------
+  const SUBS = [['overview', '📊 Overview'], ['agents', '👤 Agents'], ['users', '📶 Users'], ['ledger', '📒 Ledger'], ['towers', '🗼 Towers'], ['reports', '📄 Reports']];
+  const b = (c, t, on) => `<button class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${c}" onclick="${on}">${t}</button>`;
+  const badge = s => `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${s === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${s === 'active' ? 'Active' : 'Inactive'}</span>`;
+  const empty = t => `<div class="panel text-center text-slate-500 col-span-full">${t}</div>`;
+
+  const card = a => { const s = stats(a.id); return `<div class="panel space-y-3">
+    <div class="flex items-center gap-3">${a.photo ? `<img src="${esc(a.photo)}" alt="" class="w-14 h-14 rounded-full object-cover border-2 border-blue-100">` : `<div class="w-14 h-14 rounded-full bg-blue-100 text-blue-700 font-extrabold text-xl flex items-center justify-center">${esc(a.name.charAt(0).toUpperCase())}</div>`}
+      <div class="min-w-0"><h3 class="font-bold text-slate-900 truncate">${esc(a.name)}</h3><p class="text-xs text-slate-500">${esc(a.mobile)} · ${formatMoney(a.rate)}/user</p></div></div>
+    <div class="grid grid-cols-3 gap-2 text-center text-xs"><div class="rounded-xl bg-slate-50 p-2"><b class="text-base">${s.total}</b><br>Users</div><div class="rounded-xl bg-emerald-50 p-2"><b class="text-base text-emerald-700">${s.active}</b><br>Active</div><div class="rounded-xl bg-red-50 p-2"><b class="text-base text-red-700">${s.total - s.active}</b><br>Inactive</div></div>
+    <div class="flex justify-between text-sm"><span>Monthly: <b>${formatMoney(s.monthlyActiveCommission)}</b></span><span>Baaki: <b class="${s.due > 0 ? 'text-amber-600' : 'text-emerald-600'}">${formatMoney(s.due)}</b></span></div>
+    <div class="flex flex-wrap gap-1.5">${b('bg-blue-600 text-white', 'Post commission', `A.post('${a.id}')`)}${b('bg-emerald-600 text-white', 'Payment', `A.entryForm('${a.id}','debit')`)}${b('bg-slate-100', '+ User', `A.userForm('${a.id}')`)}${b('bg-amber-400', 'PDF', `A.report('${a.id}')`)}${b('bg-slate-100', 'Edit', `A.agentForm('${a.id}')`)}${b('bg-red-50 text-red-700', 'Delete', `A.delAgent('${a.id}')`)}</div></div>`; };
+
+  const userRows = () => { const q = A.q.toLowerCase();
+    return A.users.filter(u => !q || [u.name, u.pppoe_id, u.mobile, u.tower_name].join(' ').toLowerCase().includes(q)).map(u => `<tr class="border-t border-slate-100">
+      <td class="p-3"><b>${esc(u.name)}</b>${u.linked ? ' <span title="Customer se juda hua">🔗</span>' : ''}<div class="text-xs text-slate-500">${esc(u.mobile)}</div></td>
+      <td class="p-3 font-mono text-xs">${esc(u.pppoe_id)}<div class="text-slate-500">${esc(u.tower_name)}</div></td>
+      <td class="p-3">${esc((agent(u.agent_id) || {}).name)}</td><td class="p-3">${badge(u.status)}</td>
+      <td class="p-3">${b('bg-red-50 text-red-700', 'Delete', `A.delUser('${u.id}')`)}</td></tr>`).join('') || `<tr><td colspan="5" class="p-5 text-center text-slate-500">Koi user nahi</td></tr>`; };
+  const ledgerRows = () => A.ledger.filter(l => A.lf === 'all' || l.agent_id === A.lf).sort((p, q) => String(q.entry_date).localeCompare(String(p.entry_date))).map(l => `<tr class="border-t border-slate-100">
+      <td class="p-3 whitespace-nowrap">${dmy(l.entry_date)}</td><td class="p-3">${esc((agent(l.agent_id) || {}).name)}</td><td class="p-3">${esc(l.note)}</td>
+      <td class="p-3 font-bold ${l.type === 'credit' ? 'text-emerald-700' : 'text-red-700'}">${l.type === 'credit' ? '+' : '−'}${formatMoney(l.amount)}</td>
+      <td class="p-3">${b('bg-red-50 text-red-700', 'Delete', `A.delEntry('${l.id}')`)}</td></tr>`).join('') || `<tr><td colspan="5" class="p-5 text-center text-slate-500">Koi entry nahi</td></tr>`;
+  const bx = (i, t, on = 1) => `<label class="chk"><input type="checkbox" id="rp-${i}" ${on ? 'checked' : ''}>${t}</label>`;
+  const dateIn = (i, t) => `<div><label class="text-sm font-bold" for="rp-${i}">${t}</label><div class="flex gap-2 mt-1"><input id="rp-${i}" class="fld" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" oninput="A.mask(this)"><input type="date" aria-label="${t} calendar" class="fld" style="width:3.2rem" onchange="A.pick('rp-${i}',this.value)"></div></div>`;
+
+  const views = {
+    agents: () => `<div class="flex flex-wrap gap-2">${b('bg-blue-600 text-white !py-2 !px-4 !text-sm', '+ Add agent', 'A.agentForm()')}${b('bg-slate-800 text-white !py-2 !px-4 !text-sm', 'Is mahine ka commission sab agents ko post karein', 'A.postAll()')}</div>
+      <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">${A.agents.map(card).join('') || empty('Pehle agent add karein')}</div>`,
+    users: () => `<div class="flex flex-wrap gap-2"><input class="fld max-w-xs" placeholder="Search name, PPPoE, mobile..." value="${esc(A.q)}" oninput="A.search(this.value)">${b('bg-blue-600 text-white !py-2 !px-4 !text-sm', '+ Add user (PPPoE ID se)', 'A.userForm()')}</div>
+      <div class="panel p-0 overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">User</th><th class="p-3">PPPoE & Tower</th><th class="p-3">Agent</th><th class="p-3">Status</th><th class="p-3"></th></tr></thead><tbody id="ag-urows">${userRows()}</tbody></table></div>`,
+    ledger: () => `<div class="flex flex-wrap gap-2 items-center"><select class="fld max-w-xs" aria-label="Agent" onchange="A.lf=this.value;A.go('ledger')"><option value="all">Sabhi agents</option>${A.agents.map(a => `<option value="${a.id}" ${A.lf === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>${b('bg-blue-600 text-white !py-2 !px-4 !text-sm', '+ Entry', 'A.entryForm()')}</div>
+      <div class="panel p-0 overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Date</th><th class="p-3">Agent</th><th class="p-3">Detail</th><th class="p-3">Amount</th><th class="p-3"></th></tr></thead><tbody>${ledgerRows()}</tbody></table></div>`,
+    reports: () => `<div class="grid lg:grid-cols-2 gap-5"><div class="panel space-y-4"><h3 class="font-bold text-lg">Agent PDF report</h3>
+      <div><label class="text-sm font-bold" for="rp-agent">Agent</label><select id="rp-agent" class="fld mt-1"></select></div>
+      <div class="grid sm:grid-cols-2 gap-3">${dateIn('from', 'From date')}${dateIn('to', 'To date')}</div>
+      <div class="flex flex-wrap gap-2">${[['this', 'This month'], ['last', 'Last month'], ['all', 'All time']].map(x => b('bg-blue-50 text-blue-800 !py-2 !text-sm', x[1], `A.range('${x[0]}')`)).join('')}</div>
+      <p class="text-xs text-slate-500">Date range ledger par lagti hai. User status aaj ka (customer ki expiry se) dikhta hai.</p></div>
+      <div class="panel space-y-3 text-sm"><h3 class="font-bold text-lg">PDF me kya chahiye</h3><div class="grid grid-cols-2 gap-2">${bx('details', 'Agent details')}${bx('summary', 'User summary + circle graph')}${bx('rate', 'Commission amount')}${bx('users', 'User list')}${bx('ledger', 'Ledger')}</div>
+      <p class="font-bold">User list columns</p><div class="grid grid-cols-2 gap-2">${bx('mobile', 'Mobile')}${bx('pppoe', 'PPPoE ID')}${bx('tower', 'Tower')}${bx('address', 'Address', 0)}</div>
+      <select id="rp-status" class="fld" aria-label="Which users"><option value="all">Active aur Inactive dono</option><option value="active">Sirf Active</option><option value="inactive">Sirf Inactive</option></select>
+      <div class="flex flex-wrap gap-2">${b('bg-blue-600 text-white !py-2.5 !px-4 !text-sm', '⬇ Download PDF', 'A.dl()')}${b('bg-emerald-600 text-white !py-2.5 !px-4 !text-sm', 'Share on WhatsApp', 'A.wa()')}</div></div>
+      <div class="panel lg:col-span-2 flex flex-wrap items-center gap-3"><div class="flex-1"><h3 class="font-bold">Agent data backup</h3><p class="text-sm text-slate-500">Agents, users aur ledger ka backup. Restore me purana data mil jata hai (merge hota hai).</p></div>${b('bg-slate-900 text-white !py-2.5 !px-4 !text-sm', 'Download backup', 'A.backup()')}<label class="btn bg-slate-100 cursor-pointer text-sm">Restore backup<input type="file" accept=".json" class="sr-only" onchange="A.restore(this)"></label></div></div>`
+  };
+  const bodyClass = { overview: 'grid grid-cols-1 lg:grid-cols-2 gap-5', towers: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5' };
+
+  A.go = sub => {
+    A.sub = sub;
+    $('ag-nav').innerHTML = SUBS.map(s => `<button onclick="A.go('${s[0]}')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${s[0] === sub ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}">${s[1]}</button>`).join('');
+    const body = $('ag-body');
+    body.className = bodyClass[sub] || 'space-y-4';
+    if (A.missing) { body.innerHTML = empty('Agent tables abhi nahi bane. Supabase SQL Editor me <b>agents_setup.sql</b> chalayein, phir page refresh karein.'); return; }
+    if (sub === 'overview') renderAnalytics();
+    else if (sub === 'towers') renderTowers();
+    else { body.innerHTML = views[sub](); if (sub === 'reports') renderReports(); }
+  };
+  A.refresh = async () => { await load(); if (A.sub === 'reports' && !A.missing) renderReports(); else A.go(A.sub); };
+  A.search = v => { A.q = v; $('ag-urows').innerHTML = userRows(); };
+  A.mask = maskDate; A.range = setRange; A.dl = downloadReport; A.wa = shareReport;
+  A.pick = (id, v) => { $(id).value = dmy(v); };
+  A.report = id => { A.go('reports'); $('rp-agent').value = id; };
+
+  // ---------- forms ----------
+  const f = (n, l, v = '', x = '') => `<label class="block text-sm font-semibold">${l}<input name="${n}" value="${esc(v)}" class="fld mt-1 font-normal" ${x}></label>`;
+  const agentSel = (v, n = 'agent_id') => `<label class="block text-sm font-semibold">Agent<select name="${n}" class="fld mt-1 font-normal" required>${A.agents.map(a => `<option value="${a.id}" ${a.id === v ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>`;
+  function modal(title, body, onOk) {
+    const m = document.createElement('div');
+    m.className = 'fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto';
+    m.innerHTML = `<form class="panel w-full max-w-md space-y-3 max-h-full overflow-y-auto"><h3 class="font-bold text-lg">${title}</h3>${body}<p class="text-sm text-red-600 min-h-[1.2rem]" id="ag-err" role="alert"></p><div class="flex gap-2 justify-end"><button type="button" class="btn bg-slate-100" data-x>Cancel</button><button class="btn bg-blue-600 text-white">Save</button></div></form>`;
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    m.querySelector('form').onsubmit = async e => { e.preventDefault(); if (await onOk(Object.fromEntries(new FormData(e.target)), m) !== false) { m.remove(); await A.refresh(); } };
+    document.body.appendChild(m);
+    return m;
+  }
+  const err = t => { $('ag-err').textContent = t; return false; };
+  const fill = (m, o) => Object.entries(o).forEach(([k, v]) => { const el = m.querySelector(`[name=${k}]`); if (el) el.value = v || ''; });
+  const shrink = file => new Promise(ok => { const r = new FileReader(); r.onload = () => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 200; const s = Math.min(i.width, i.height); c.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 200, 200); ok(c.toDataURL('image/jpeg', 0.8)); }; i.src = r.result; }; r.readAsDataURL(file); });
+
+  A.agentForm = id => {
+    const a = agent(id) || {};
+    const m = modal(id ? 'Edit agent' : 'Add agent', f('name', 'Name *', a.name, 'required') + f('mobile', 'Mobile *', a.mobile, 'required') + f('address', 'Address', a.address) + f('rate', 'Commission per active user (₹) *', a.rate, 'type="number" min="0" step="any" required') +
+      `<label class="block text-sm font-semibold">Photo<input type="file" accept="image/*" class="fld mt-1 font-normal" id="ag-ph"></label><input type="hidden" name="photo" value="${esc(a.photo)}">`,
+      v => save(T.a, { id: id || uid('ag_'), name: v.name.trim(), mobile: v.mobile.trim(), address: v.address, rate: Number(v.rate), photo: v.photo }));
+    m.querySelector('#ag-ph').onchange = async e => { if (e.target.files[0]) m.querySelector('[name=photo]').value = await shrink(e.target.files[0]); };
+  };
+  A.userForm = agentId => {
+    if (!A.agents.length) return showToast('Pehle agent add karein');
+    const used = new Set(A.rawUsers.map(u => u.pppoe_id.toLowerCase()));
+    const dl = state.customers.filter(c => c.pppoe_username && !used.has(c.pppoe_username.toLowerCase())).map(c => `<option value="${esc(c.pppoe_username)}">${esc(c.name)}</option>`).join('');
+    const m = modal('Add user', agentSel(agentId) + f('pppoe_id', 'PPPoE ID *', '', 'required list="ag-pp" autocomplete="off"') + `<datalist id="ag-pp">${dl}</datalist><p id="ag-hint" class="text-xs text-slate-500">PPPoE ID likhte hi customer ki details apne aap aa jayengi.</p>` +
+      f('name', 'Name *', '', 'required') + f('mobile', 'Mobile') + f('address', 'Address') + f('tower_name', 'Tower / Village') +
+      `<label class="block text-sm font-semibold">Status (sirf tab, jab customer na mile)<select name="status" class="fld mt-1 font-normal"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>`,
+      v => {
+        const id = v.pppoe_id.trim(), dup = A.rawUsers.find(u => u.pppoe_id.toLowerCase() === id.toLowerCase());
+        if (dup) return err(`Ye PPPoE ID pehle se ${(agent(dup.agent_id) || {}).name || 'kisi agent'} ke paas hai`);
+        const c = findCust(id);
+        return save(T.u, { id: uid('u_'), agent_id: v.agent_id, customer_id: c ? c.id : null, pppoe_id: id, name: v.name.trim(), mobile: v.mobile, address: v.address, tower_name: v.tower_name, status: c ? (isActive(c) ? 'active' : 'inactive') : v.status });
+      });
+    m.querySelector('[name=pppoe_id]').oninput = e => {
+      const c = findCust(e.target.value), h = m.querySelector('#ag-hint');
+      if (c) { fill(m, { name: c.name, mobile: c.phone, address: c.address, tower_name: c.tower_id ? getTowerName(c.tower_id) : '' }); h.textContent = `✅ Customer mila: ${c.name} (${isActive(c) ? 'Active' : 'Inactive'})`; }
+      else h.textContent = 'Customer nahi mila. Details khud bharein.';
+    };
+  };
+  A.entryForm = (agentId, type = 'credit') => {
+    if (!A.agents.length) return showToast('Pehle agent add karein');
+    modal('Ledger entry', agentSel(agentId) + `<label class="block text-sm font-semibold">Type<select name="type" class="fld mt-1 font-normal"><option value="credit" ${type === 'credit' ? 'selected' : ''}>Commission jama (credit)</option><option value="debit" ${type === 'debit' ? 'selected' : ''}>Agent ko payment (paid)</option></select></label>` +
+      f('amount', 'Amount (₹) *', '', 'type="number" min="1" step="any" required') + f('entry_date', 'Date', today(), 'type="date" required') + f('note', 'Detail', '', 'placeholder="Cash / UPI / advance..."'),
+      v => save(T.l, { id: uid('l_'), agent_id: v.agent_id, type: v.type, amount: Number(v.amount), note: v.note || (v.type === 'debit' ? 'Payment' : 'Entry'), entry_date: v.entry_date }));
+  };
+
+  // ---------- actions ----------
+  const commissionRow = id => { const a = agent(id), s = stats(id); return { id: uid('l_'), agent_id: id, type: 'credit', amount: s.monthlyActiveCommission, note: `${monthLabel()} Comm. (${s.active} active × ₹${a.rate})`, entry_date: today() }; };
+  A.post = async id => {
+    if (hasPosted(id)) return showToast('Is mahine ka commission pehle hi post ho chuka hai');
+    if (!stats(id).monthlyActiveCommission) return showToast('Koi active user nahi');
+    if (await save(T.l, commissionRow(id))) { showToast('✅ Commission post ho gaya'); A.refresh(); }
+  };
+  A.postAll = async () => {
+    const rows = A.agents.filter(a => !hasPosted(a.id) && stats(a.id).monthlyActiveCommission > 0).map(a => commissionRow(a.id));
+    if (!rows.length) return showToast('Post karne ko kuch nahi (ya is mahine ho chuka hai)');
+    if (await save(T.l, rows)) { showToast(`✅ ${rows.length} agents ka commission post ho gaya`); A.refresh(); }
+  };
+  const remove = async (t, id, msg) => { if (confirm(msg) && await del(t, id)) A.refresh(); };
+  A.delAgent = id => remove(T.a, id, 'Agent aur uske sab users aur ledger delete honge. Pakka?');
+  A.delUser = id => remove(T.u, id, 'Is user ko agent se hata dein? (Customer delete nahi hoga)');
+  A.delEntry = id => remove(T.l, id, 'Ye ledger entry delete karein?');
+
+  // ---------- backup ----------
+  A.backup = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ agent_profiles: A.agents, agent_users: A.rawUsers, agent_ledger: A.ledger })], { type: 'application/json' }));
+    a.download = `shan_wifi_agents_backup_${today()}.json`; a.click();
+  };
+  A.restore = async inp => {
+    const file = inp.files[0]; inp.value = ''; if (!file) return;
+    try {
+      const d = JSON.parse(await file.text()), pick = (r, ks) => r.map(x => Object.fromEntries(ks.filter(k => x[k] !== undefined).map(k => [k, x[k]])));
+      const ag = d.agent_profiles || d.agents, us = d.agent_users || d.users, lg = d.agent_ledger || d.ledger;
+      if (![ag, us, lg].every(Array.isArray)) throw 0;
+      if (!confirm(`Backup se ${ag.length} agents, ${us.length} users, ${lg.length} ledger entries restore (merge) honge. Aage badhein?`)) return;
+      const sets = [[T.a, pick(ag, ['id', 'name', 'mobile', 'address', 'rate', 'photo'])], [T.u, pick(us, ['id', 'agent_id', 'customer_id', 'pppoe_id', 'name', 'mobile', 'address', 'tower_name', 'status'])], [T.l, pick(lg, ['id', 'agent_id', 'type', 'amount', 'note', 'entry_date'])]];
+      for (const [t, rows] of sets) if (rows.length) { const { error } = await sb().from(t).upsert(rows); if (error) return fail(error); }
+      await A.refresh(); showToast('✅ Backup restore ho gaya');
+    } catch (e) { showToast('❌ Ye sahi backup file nahi hai'); }
+  };
+  return A;
+})();
+const _refreshAll = refreshAllData;
+refreshAllData = async function () { await _refreshAll(); await A.refresh(); };
+const _switchTab = switchTab;
+switchTab = function (t) { _switchTab(t); if (t === 'agents') A.go(A.sub); };
+</script>
+
 </body>
 </html>

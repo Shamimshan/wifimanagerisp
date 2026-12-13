@@ -167,6 +167,9 @@ body{background-color:#eef3fa}
           <button data-tab="reports" onclick="switchTab('reports')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
             <span>📑</span> CA GST & Profit Excel
           </button>
+          <button data-tab="backup" onclick="switchTab('backup')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
+            <span>💾</span> Backup & Restore
+          </button>
         </nav>
       </div>
       <div class="p-3 border-t border-slate-800/80 space-y-2">
@@ -1008,6 +1011,20 @@ body{background-color:#eef3fa}
             <thead><tr class="bg-slate-50 text-slate-600 uppercase text-[11px]"><th class="py-2.5 px-3">Code</th><th class="py-2.5 px-3">Village</th><th class="py-2.5 px-3">District / Hub</th><th class="py-2.5 px-3">PIN / Tehsil</th><th class="py-2.5 px-3">Customers</th><th class="py-2.5 px-3">Next PPPoE ID</th><th class="py-2.5 px-3">Action</th></tr></thead>
             <tbody id="vilBody" class="divide-y divide-slate-100"></tbody></table></div>
           <div id="vilMoreBox" class="text-center text-xs text-slate-500 pt-1"></div>
+        </div>
+      </section>
+      <section id="tab-backup" class="tab-panel hidden space-y-5">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="flex-1 min-w-[16rem]">
+              <h2 class="text-xl font-extrabold text-slate-900">Data backup</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Poore software ka data ek file me: customers, towers, devices, complaints, accounts, invoices, villages, forms, agents, users aur ledger. Hafte me ek baar backup download karein.</p>
+              <p id="bk-last" class="text-sm font-semibold mt-2"></p>
+            </div>
+            <button onclick="BK.backup()" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold">⬇ Download backup</button>
+            <label class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold cursor-pointer">Restore backup<input type="file" accept=".json" class="sr-only" onchange="BK.restore(this)"></label>
+          </div>
+          <p id="bk-log" class="mt-4 text-sm"></p>
         </div>
       </section>
       <section id="tab-agents" class="tab-panel hidden space-y-5">
@@ -5674,6 +5691,69 @@ const _refreshAll = refreshAllData;
 refreshAllData = async function () { await _refreshAll(); await A.refresh(); };
 const _switchTab = switchTab;
 switchTab = function (t) { _switchTab(t); if (t === 'agents') A.go(A.sub); };
+</script>
+
+<script>
+const BK = (() => {
+  const TABLES = ['towers', 'villages', 'company_settings', 'form_plans', 'form_settings', 'customers', 'devices', 'complaints', 'transactions', 'invoices', 'service_forms', 'agent_profiles', 'agent_users', 'agent_ledger'];
+  const $ = id => document.getElementById(id);
+  const say = (t, ok) => { const e = $('bk-log'); e.className = 'mt-4 text-sm whitespace-pre-line ' + (ok === false ? 'text-red-700' : 'text-slate-700'); e.textContent = t; };
+  const stamp = () => new Date().toLocaleDateString('en-CA');
+  async function fetchAll(t) {
+    let all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseClient.from(t).select('*').range(from, from + 999);
+      if (error) return { error };
+      all = all.concat(data);
+      if (data.length < 1000) return { rows: all };
+    }
+  }
+  const B = {
+    info() {
+      const d = localStorage.getItem('suite_last_backup');
+      const old = !d || (Date.now() - new Date(d)) / 864e5 > 7;
+      $('bk-last').textContent = d ? `Aakhri backup: ${d.split('-').reverse().join('/')}` + (old ? ' (7 din se zyada purana, naya backup lein)' : '') : 'Abhi tak koi backup nahi liya.';
+      $('bk-last').className = 'text-sm font-semibold ' + (old ? 'text-amber-600' : 'text-emerald-600');
+    },
+    async backup() {
+      if (!supabaseClient) return say('Pehle login karein', false);
+      const out = {}, lines = [], skipped = [];
+      for (const t of TABLES) {
+        say('Backup ban raha hai... ' + t);
+        const r = await fetchAll(t);
+        if (r.error) { skipped.push(t); continue; }
+        out[t] = r.rows; lines.push(`${t}: ${r.rows.length}`);
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'shan-wifi-suite', date: stamp(), tables: out })], { type: 'application/json' }));
+      a.download = `shan_wifi_full_backup_${stamp()}.json`; a.click();
+      localStorage.setItem('suite_last_backup', stamp()); B.info();
+      say('✅ Backup download ho gaya\n' + lines.join(' · ') + (skipped.length ? '\nSkip (table nahi mili): ' + skipped.join(', ') : '') + '\n\nNote: photo aur Aadhaar ki files (storage) is backup me shamil nahi hoti.');
+    },
+    async restore(inp) {
+      const file = inp.files[0]; inp.value = '';
+      if (!file) return;
+      let d;
+      try { d = JSON.parse(await file.text()); if (d.app !== 'shan-wifi-suite' || !d.tables) throw 0; } catch (e) { return say('❌ Ye is software ka full backup nahi hai', false); }
+      const names = TABLES.filter(t => Array.isArray(d.tables[t]) && d.tables[t].length);
+      if (!confirm(`Backup (${d.date}) se ye restore (merge) hoga:\n${names.map(t => t + ': ' + d.tables[t].length).join(', ')}\n\nMojooda data delete nahi hoga, sirf same ID wali rows update hongi. Aage badhein?`)) return;
+      const bad = [];
+      for (const t of names) {
+        const rows = d.tables[t];
+        for (let i = 0; i < rows.length; i += 400) {
+          say(`Restore ho raha hai... ${t} (${Math.min(i + 400, rows.length)}/${rows.length})`);
+          const { error } = await supabaseClient.from(t).upsert(rows.slice(i, i + 400));
+          if (error) { bad.push(`${t}: ${error.message}`); break; }
+        }
+      }
+      await refreshAllData();
+      say(bad.length ? '⚠️ Kuch tables restore nahi hui:\n' + bad.join('\n') : '✅ Restore poora ho gaya', !bad.length);
+    }
+  };
+  return B;
+})();
+const _sw3 = switchTab;
+switchTab = function (t) { _sw3(t); if (t === 'backup') BK.info(); };
 </script>
 
 </body>

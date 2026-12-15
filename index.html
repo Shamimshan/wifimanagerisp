@@ -59,6 +59,8 @@ header.lg\:hidden{background:#06172e!important}
 body{background-color:#eef3fa}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
@@ -234,6 +236,8 @@ body{background-color:#eef3fa}
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Customers by Plan</h3><div class="relative h-64"><canvas id="chPlan"></canvas></div></div>
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Sales vs Purchase vs Expense (last 6 months)</h3><div class="relative h-64"><canvas id="chMonthly"></canvas></div></div>
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Customers by Tower</h3><div class="relative h-64"><canvas id="chTower"></canvas></div></div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Complaints Status (Baki vs Solved)</h3><div class="relative h-64"><canvas id="chComplaints"></canvas></div></div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Devices by Type</h3><div class="relative h-64"><canvas id="chDevices"></canvas></div></div>
         </div>
         <!-- ================= DASHBOARD: COMPLAINTS & FAULTS SUMMARY + LIVE LIST ================= -->
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
@@ -522,6 +526,8 @@ body{background-color:#eef3fa}
             <div id="pnlNetGst" class="text-[11px] text-blue-700 font-semibold mt-1">Net GST Liability: ₹0</div>
           </div>
         </div>
+        <div class="max-w-xl bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-1">Sales ka paisa kahan gaya?</h3><p class="text-[11px] text-slate-500 mb-2">Purchase + Other Expenses + Net Profit (selected date range)</p><div class="relative h-64"><canvas id="chAccSplit"></canvas></div></div>
+        
         <!-- Manual Entry Form for Sales / Purchase / Operating Expense -->
         <form id="txForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
           <div class="text-xs font-bold text-slate-800">+ Add Manual Sales / Purchase / Expense Entry</div>
@@ -1722,6 +1728,8 @@ body.embedded #loginScreen{min-height:60vh}
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"><\/script>
 </head>
 <body class="embedded">
 
@@ -2716,6 +2724,17 @@ const _nf = newForm; newForm = function () { _nf(); fillPick(); };
 
 boot();
 <\/script>
+<script>(function(){
+if(!window.flatpickr)return;
+var D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+function init(el){
+if(el.dataset.fp)return;el.dataset.fp='1';el.placeholder='DD/MM/YYYY';
+var busy=false,fp=flatpickr(el,{dateFormat:'Y-m-d',altInput:true,altFormat:'d/m/Y',allowInput:true,disableMobile:true,locale:{firstDayOfWeek:1}});
+Object.defineProperty(el,'value',{configurable:true,get:function(){return D.get.call(el)},set:function(v){D.set.call(el,v);if(busy)return;busy=true;try{fp.setDate(v||null,false,'Y-m-d')}finally{busy=false}}});
+}
+function scan(){document.querySelectorAll('input[type=date]:not([data-fp])').forEach(init)}
+scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,30)}).observe(document.documentElement,{childList:true,subtree:true});
+})();<\/script>
 </body>
 </html>
 </script>
@@ -2870,6 +2889,10 @@ boot();
       state.customers.forEach(c => { const d = daysUntil(c.expiry_date); if (d < 0) ex++; else if (d <= 3) soon++; else ok++; });
       const donut = (id, labels, data, colors) => mk(id, { type: "doughnut", data: { labels, datasets: [{ data, backgroundColor: colors || pal, borderWidth: 2 }] }, options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "right", labels: { boxWidth: 10, font: { size: 11 } } } } } });
       donut("chStatus", ["Active", "Expiring ≤3d", "Expired"], [ok, soon, ex], ["#10b981", "#f59e0b", "#ef4444"]);
+      const _cp = state.complaints || [], _op = _cp.filter(c => (c.status || "Open").toLowerCase() !== "resolved").length;
+      donut("chComplaints", ["Baki (Open)", "Solved"], [_op, _cp.length - _op], ["#f59e0b", "#10b981"]);
+      const _dv = cnt(state.devices || [], x => x.device_type);
+      donut("chDevices", _dv.map(x => x[0]), _dv.map(x => x[1]));
       let pl = cnt(state.customers, c => c.plan_name); if (pl.length > 6) pl = [...pl.slice(0, 6), ["Other", pl.slice(6).reduce((s, x) => s + x[1], 0)]];
       donut("chPlan", pl.map(x => x[0]), pl.map(x => x[1]));
       const mons = []; const d0 = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); mons.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
@@ -4033,6 +4056,9 @@ boot();
       });
       const grossProfit = round2(salesTotal - purchaseTotal);
       const netProfit = round2(salesTotal - purchaseTotal - otherExpTotal);
+      try { const el = document.getElementById("chAccSplit"); if (el && window.Chart) { window.__ch = window.__ch || {}; if (window.__ch.chAccSplit) window.__ch.chAccSplit.destroy();
+        const parts = [["Purchase (Recharge)", purchaseTotal, "#0b5ed7"], ["Other Expenses", otherExpTotal, "#f59e0b"], ["Net Profit", Math.max(0, netProfit), "#10b981"]];
+        window.__ch.chAccSplit = new Chart(el, { type: "doughnut", data: { labels: parts.map(x => x[0]), datasets: [{ data: parts.map(x => round2(x[1])), backgroundColor: parts.map(x => x[2]), borderWidth: 2 }] }, options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom", labels: { boxWidth: 10 } } } } }); } } catch (e) { console.error(e); }
       const totalInputGst = round2(purchaseGst + otherExpGst);
       const netGst = round2(salesGst - totalInputGst);
       document.getElementById("pnlSales").textContent = `₹${round2(salesTotal).toLocaleString()}`;
@@ -5756,5 +5782,16 @@ const _sw3 = switchTab;
 switchTab = function (t) { _sw3(t); if (t === 'backup') BK.info(); };
 </script>
 
+<script>(function(){
+if(!window.flatpickr)return;
+var D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+function init(el){
+if(el.dataset.fp)return;el.dataset.fp='1';el.placeholder='DD/MM/YYYY';
+var busy=false,fp=flatpickr(el,{dateFormat:'Y-m-d',altInput:true,altFormat:'d/m/Y',allowInput:true,disableMobile:true,locale:{firstDayOfWeek:1}});
+Object.defineProperty(el,'value',{configurable:true,get:function(){return D.get.call(el)},set:function(v){D.set.call(el,v);if(busy)return;busy=true;try{fp.setDate(v||null,false,'Y-m-d')}finally{busy=false}}});
+}
+function scan(){document.querySelectorAll('input[type=date]:not([data-fp])').forEach(init)}
+scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,30)}).observe(document.documentElement,{childList:true,subtree:true});
+})();</script>
 </body>
 </html>

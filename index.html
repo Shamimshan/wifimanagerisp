@@ -498,6 +498,7 @@ body{background-color:#eef3fa}
             <input id="pnlFrom" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
             <span class="text-xs text-slate-400">to</span>
             <input id="pnlTo" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
+            <button type="button" onclick="downloadSupabaseSetupSql()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Download DB Fix SQL</button>
           </div>
         </div>
         <!-- 4 KPI Cards for Sales, Purchase, Gross Profit & Net Profit -->
@@ -560,6 +561,7 @@ body{background-color:#eef3fa}
             </button>
           </div>
         </form>
+        <div id="txDbStatus" class="hidden p-4 rounded-2xl border border-red-200 bg-red-50 text-red-800 text-xs font-semibold"></div>
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto scrollbar-thin">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -984,6 +986,7 @@ body{background-color:#eef3fa}
           <button type="button" onclick="document.getElementById('vilXl2').click()" class="px-3.5 py-2 rounded-xl bg-white border-2 border-red-500 text-red-600 hover:bg-red-50 text-xs font-bold">🔄 Excel se poora refresh</button><input id="vilXl2" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this, true)">
         </div>
         <div id="vilImportLog" class="hidden"></div>
+        <div id="vilDbStatus" class="hidden p-4 rounded-2xl text-xs font-semibold border"></div>
         <div id="vilSetupWarn" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ Villages table nahi mili. Supabase SQL Editor me <b>shanzone_fix.sql</b> run karein, phir page refresh karein.</div>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">Total Villages</div><div id="vilKpiTotal" class="text-2xl font-black text-slate-900 mt-1 num">0</div></div>
@@ -3283,10 +3286,12 @@ boot();
       document.getElementById("invoiceBuilder").scrollIntoView({ behavior: "smooth", block: "start" });
       showToast(`Invoice ${inv.invoice_number} edit mode mein khul gaya.`);
     }
-    const SHANZONE_SETUP_SQL = `-- ShanZone: villages import, ledger DELETE, and saved invoice EDIT setup
--- Run this script once in Supabase Dashboard -> SQL Editor -> New query.
--- Access is restricted to authenticated users of this Supabase project.
+    const SHANZONE_SETUP_SQL = `-- ShanZone deep fix: village import + Sales/Purchase delete + saved invoice update
+-- Run once in Supabase Dashboard -> SQL Editor -> New query as project owner.
+-- The policies below grant authenticated users access. Restrict them to an admin
+-- role/email if this Supabase project has other untrusted authenticated users.
 
+begin;
 create extension if not exists pgcrypto;
 
 create table if not exists public.villages (
@@ -3306,6 +3311,8 @@ create table if not exists public.villages (
   created_at timestamptz not null default now()
 );
 
+-- Add every column used by the current HTML, even when villages already existed.
+alter table public.villages add column if not exists id uuid default gen_random_uuid();
 alter table public.villages add column if not exists name_en text;
 alter table public.villages add column if not exists name_hi text;
 alter table public.villages add column if not exists olt_code text;
@@ -3320,42 +3327,80 @@ alter table public.villages add column if not exists overlap boolean not null de
 alter table public.villages add column if not exists last_serial integer not null default 0;
 alter table public.villages add column if not exists created_at timestamptz not null default now();
 
+-- Backfill/default the id only when the existing id column is UUID. Existing
+-- bigint/integer/text IDs are kept unchanged instead of type-mismatched updates.
+do $$
+declare id_type text;
+begin
+  select udt_name into id_type
+  from information_schema.columns
+  where table_schema='public' and table_name='villages' and column_name='id';
+  if id_type = 'uuid' then
+    update public.villages set id = gen_random_uuid() where id is null;
+    alter table public.villages alter column id set default gen_random_uuid();
+    alter table public.villages alter column id set not null;
+  end if;
+end $$;
+
+-- Normalise legacy code casing before checking uniqueness.
+update public.villages set olt_code = upper(btrim(olt_code))
+where olt_code is not null and olt_code <> upper(btrim(olt_code));
+
+-- Do not silently delete old records to force a unique index. Stop with a clear
+-- message if the existing table contains duplicate non-empty OLT codes.
+do $$
+begin
+  if exists (
+    select 1 from public.villages
+    where olt_code is not null and btrim(olt_code) <> ''
+    group by upper(btrim(olt_code)) having count(*) > 1
+  ) then
+    raise exception 'Village table contains duplicate OLT codes. Resolve duplicates before running this setup again.';
+  end if;
+end $$;
+
 create unique index if not exists villages_olt_code_unique_idx on public.villages (olt_code);
 create index if not exists villages_district_name_idx on public.villages (district, name_en);
 
 grant usage on schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 grant select, insert, update, delete on public.villages to authenticated;
 alter table public.villages enable row level security;
 drop policy if exists shanzone_villages_authenticated_all on public.villages;
 create policy shanzone_villages_authenticated_all on public.villages
-  for all to authenticated using (true) with check (true);
+  as permissive for all to authenticated using (true) with check (true);
 
--- Fix the Sales / Purchase / Expense ledger Delete action.
+-- Grant DELETE on the actual table used by the Sales/Purchase/Expense screen.
 do $$
 begin
   if to_regclass('public.transactions') is not null then
     execute 'grant select, delete on table public.transactions to authenticated';
-    -- Keep the table's existing RLS state; only add the missing DELETE policy.
     execute 'drop policy if exists shanzone_transactions_authenticated_delete on public.transactions';
-    execute 'create policy shanzone_transactions_authenticated_delete on public.transactions for delete to authenticated using (true)';
+    execute 'create policy shanzone_transactions_authenticated_delete on public.transactions as permissive for delete to authenticated using (true)';
+  else
+    raise notice 'public.transactions was not found; Sales/Purchase ledger table name may differ.';
   end if;
 end $$;
 
--- Allow existing saved GST invoices to be edited from the invoice screen.
+-- Allow UPDATE for the saved GST invoice editor.
 do $$
 begin
   if to_regclass('public.invoices') is not null then
-    execute 'grant select, update on table public.invoices to authenticated';
-    -- Keep the table's existing RLS state; only add the missing UPDATE policy.
+    execute 'grant select, insert, update on table public.invoices to authenticated';
     execute 'drop policy if exists shanzone_invoices_authenticated_update on public.invoices';
-    execute 'create policy shanzone_invoices_authenticated_update on public.invoices for update to authenticated using (true) with check (true)';
+    execute 'create policy shanzone_invoices_authenticated_update on public.invoices as permissive for update to authenticated using (true) with check (true)';
+  else
+    raise notice 'public.invoices was not found.';
   end if;
 end $$;
 
--- Notes:
--- 1) This app uses Supabase Auth; these policies allow signed-in users only.
--- 2) If your project has more than one untrusted authenticated user, replace
---    the USING/WITH CHECK true conditions with an admin-role/email restriction.
+commit;
+
+-- Optional diagnostics (run separately after the setup):
+-- select tablename, rowsecurity from pg_tables where schemaname='public' and tablename in ('villages','transactions','invoices');
+-- select tablename, policyname, permissive, roles, cmd, qual, with_check
+-- from pg_policies where schemaname='public' and tablename in ('villages','transactions','invoices')
+-- order by tablename, policyname;
 `;
     function downloadSupabaseSetupSql() {
       const blob = new Blob([SHANZONE_SETUP_SQL], { type: "text/sql;charset=utf-8" });
@@ -3364,7 +3409,7 @@ end $$;
       a.href = url; a.download = "shanzone_fix.sql";
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast("shanzone_fix.sql download ho gayi. Isse Supabase SQL Editor me run karein.");
+      showToast("shanzone_deep_fix.sql download ho gayi. Isse Supabase SQL Editor me run karein.");
     }
 
     // ================= SUPABASE INIT & AUTH =================
@@ -3482,8 +3527,21 @@ end $$;
         supabaseClient.from("company_settings").select("*").eq("id", "default").maybeSingle(),
         supabaseClient.from("villages").select("id").limit(1)
       ]);
-      state.villages = vilRes.error ? [] : await loadAllVillages();
       window.__villagesMissing = !!vilRes.error;
+      window.__villagesLoadError = vilRes.error ? (vilRes.error.message || String(vilRes.error)) : "";
+      if (vilRes.error) {
+        state.villages = [];
+      } else {
+        try {
+          state.villages = await loadAllVillages({ strict: true });
+          window.__villagesLoadError = "";
+        } catch (villageLoadError) {
+          state.villages = [];
+          window.__villagesMissing = true;
+          window.__villagesLoadError = villageLoadError?.message || String(villageLoadError);
+        }
+      }
+      window.__transactionsLoadError = txRes.error ? (txRes.error.message || String(txRes.error)) : "";
       state.towers = tRes.data || [];
       state.customers = cRes.data || [];
       state.devices = dRes.data || [];
@@ -3841,7 +3899,7 @@ end $$;
       let res;
       if (vilEditId) { if (!document.getElementById("vilCode").disabled) payload.olt_code = code; res = await supabaseClient.from("villages").update(payload).eq("id", vilEditId); }
       else res = await supabaseClient.from("villages").insert([{ ...payload, olt_code: code }]);
-      if (res.error) return showToast(/pin|tehsil/i.test(res.error.message) ? "Pehle shanzone_fix.sql run karein (PIN aur Tehsil columns)." : res.error.message);
+      if (res.error) return showToast(/pin|tehsil/i.test(res.error.message) ? "Pehle shanzone_deep_fix.sql run karein (Villages table/columns/permissions)." : res.error.message);
       showToast(vilEditId ? "Village update ho gaya." : `Village ${code} save ho gaya.`);
       vilResetForm(); await refreshAllData();
     });
@@ -3854,9 +3912,24 @@ end $$;
       showToast("Village delete ho gaya."); await refreshAllData();
     }
     function vilCopyNext(code) { const v = villageByCode(code); if (!v) return; const id = nextPppoeId(v); (navigator.clipboard ? navigator.clipboard.writeText(id) : Promise.reject()).then(() => showToast(`Copy ho gaya: ${id}`)).catch(() => showToast(id)); }
+    function updateVillageDbStatus() {
+      const box = document.getElementById("vilDbStatus");
+      if (!box) return;
+      const loadError = window.__villagesLoadError || "";
+      box.className = "block p-4 rounded-2xl text-xs font-semibold border " +
+        (loadError ? "bg-red-50 border-red-200 text-red-800" : (state.villages.length ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-blue-50 border-blue-200 text-blue-900"));
+      if (loadError) {
+        box.textContent = "Supabase village database read nahi ho pa raha: " + loadError + " | shanzone_deep_fix.sql run karein, phir page refresh karein.";
+      } else if (state.villages.length) {
+        box.textContent = "✅ Supabase connected — " + state.villages.length.toLocaleString() + " village records load ho gaye.";
+      } else {
+        box.textContent = "Supabase villages table accessible hai, lekin is waqt 0 village records hain. Import Excel par click karke workbook select karein; normal import bina extra confirmation ke start hoga.";
+      }
+    }
     function renderVillages() {
       const body = document.getElementById("vilBody"); if (!body) return;
       document.getElementById("vilSetupWarn").classList.toggle("hidden", !window.__villagesMissing);
+      updateVillageDbStatus();
       const fill = (id, arr, label) => { const el = document.getElementById(id), cur = el.value; el.innerHTML = `<option value="">${label}</option>` + arr.map(h => `<option>${esc(h)}</option>`).join(""); el.value = cur; };
       const dists = [...new Set(state.villages.map(v => v.district).filter(Boolean))].sort();
       const hubs = [...new Set(state.villages.map(v => v.hub_zone).filter(Boolean))].sort();
@@ -4156,6 +4229,14 @@ end $$;
       refreshAllData();
     });
     function renderAccounts() {
+      const txStatus = document.getElementById("txDbStatus");
+      if (txStatus) {
+        const loadError = window.__transactionsLoadError || "";
+        txStatus.classList.toggle("hidden", !loadError);
+        txStatus.textContent = loadError
+          ? "Supabase transactions table read error: " + loadError + " | Supabase SQL Editor me shanzone_deep_fix.sql run karke refresh karein."
+          : "";
+      }
       const from = document.getElementById("pnlFrom").value;
       const to = document.getElementById("pnlTo").value;
       const typeFilter = document.getElementById("txTypeFilter").value;
@@ -5407,44 +5488,49 @@ end $$;
     async function deleteRow(table, id) {
       const allowedTables = new Set(["towers", "customers", "transactions", "devices", "complaints"]);
       if (!allowedTables.has(table)) return showToast("Delete action is not enabled for this record type.");
-      if (!supabaseClient) return showToast("Supabase connect nahi hai. Dobara login karein.");
-      let ask = "⚠️ WARNING\n\nYe record hamesha ke liye delete ho jayega. Pakka?";
+      if (!supabaseClient) return showToast("Supabase session nahi mili. Dobara admin login karein.");
+      if (id === undefined || id === null || String(id).trim() === "") return showToast("Delete nahi hua: record ID missing hai. Page refresh karke dobara try karein.");
+      let ask = "Ye record permanently delete hoga. Kya aap sure hain?";
       if (table === "customers") {
         const customer = state.customers.find(x => String(x.id) === String(id));
-        if (customer) ask = `⚠️ WARNING\n\n${customer.name} ka record hamesha ke liye delete hoga.` +
-          (customer.pppoe_username ? `\n\nPPPoE ID ${customer.pppoe_username} delete ke baad bhi dobara kisi ko nahi milegi.` : "") + "\n\nPakka delete karein?";
-      }
-      if (table === "transactions") {
+        if (customer) ask = `${customer.name} ka customer record permanently delete hoga. Kya aap sure hain?`;
+      } else if (table === "transactions") {
         const tx = state.transactions.find(x => String(x.id) === String(id));
-        if (tx) ask = `⚠️ Ledger entry delete karein?\n\n${tx.date || ""} · ${tx.category || "Entry"} · ₹${Number(tx.amount || 0).toFixed(2)}\n\nYe action permanent hai.`;
+        if (tx) ask = `Ledger entry permanently delete karein?\n\n${tx.date || ""} · ${tx.category || "Entry"} · ₹${Number(tx.amount || 0).toFixed(2)}\n\nYe action permanent hai.`;
       }
       if (!confirm(ask)) return;
       try {
-        const { data: before, error: readError } = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
-        if (readError) return showToast("Record verify nahi hua: " + readError.message);
-        if (!before) {
+        const before = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
+        if (before.error) return showToast("Record read/verify nahi hua: " + before.error.message);
+        if (!before.data) {
           await refreshAllData();
-          return showToast("Record pehle hi delete ho chuka hai ya access nahi hai. List refresh kar di.");
+          return showToast("Record database me nahi mila ya aapke login ko SELECT access nahi hai. List refresh kar di.");
         }
-        const { error: deleteError } = await supabaseClient.from(table).delete().eq("id", id);
-        if (deleteError) {
-          const policyHint = /permission|row-level|policy|not allowed|42501/i.test(deleteError.message || "")
-            ? "\nSupabase SQL Editor me shanzone_fix.sql run karein aur authenticated DELETE policy/grant check karein."
+
+        // Ask PostgREST to return deleted IDs. If RLS silently filters the DELETE,
+        // the response is empty and the follow-up read tells us it was not removed.
+        const result = await supabaseClient.from(table).delete().eq("id", id).select("id");
+        if (result.error) {
+          const policyHint = /permission|row-level|policy|not allowed|42501/i.test(result.error.message || "")
+            ? "\nSupabase SQL Editor me shanzone_deep_fix.sql run karein."
             : "";
-          return showToast("Delete nahi hua: " + deleteError.message + policyHint);
+          return showToast("Delete request error: " + result.error.message + policyHint);
         }
-        // Do not rely on DELETE .select() returning rows: an RLS SELECT policy can hide
-        // the returned representation even when the DELETE statement was accepted.
-        const { data: remaining, error: verifyError } = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
-        if (verifyError) {
+        if (Array.isArray(result.data) && result.data.length > 0) {
+          if (table === "transactions") window.__transactionsLoadError = "";
           await refreshAllData();
-          return showToast("Delete request complete, lekin verify nahi ho paya: " + verifyError.message);
+          return showToast("✅ Ledger/record successfully delete ho gaya.");
         }
-        if (remaining) {
-          return showToast("Delete block hua: Supabase RLS DELETE policy/permission missing hai. shanzone_fix.sql run karein.");
+
+        const after = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
+        if (after.error) {
+          return showToast("Delete ka result verify nahi hua: " + after.error.message + " | SQL permissions check karein.");
         }
-        showToast("Record successfully deleted.");
+        if (after.data) {
+          return showToast("❌ Supabase ne row delete nahi ki. Aksar DELETE privilege ya RLS DELETE policy missing hoti hai. Download DB Fix SQL button se shanzone_deep_fix.sql run karein.");
+        }
         await refreshAllData();
+        showToast("✅ Record delete ho gaya.");
       } catch (error) {
         showToast("Delete error: " + (error?.message || error));
       }
@@ -5952,219 +6038,223 @@ async function vilImport(inp, replace) {
   inp.value = '';
   if (!file) return;
   const log = document.getElementById('vilImportLog');
-  const say = (message, bad) => {
+  const say = (message, bad = false) => {
     if (!log) { alert(message); return; }
     log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' +
-      (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-blue-50 border-blue-200 text-blue-900');
+      (bad ? 'bg-red-50 border-red-200 text-red-800' : 'bg-blue-50 border-blue-200 text-blue-900');
     log.textContent = message;
     log.scrollIntoView?.({ block: 'nearest' });
   };
-  const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const clean = value => String(value ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  const normHeader = value => clean(value).toLowerCase().replace(/[._-]/g, ' ').replace(/\s+/g, ' ').trim();
   const normKey = (name, district) => (clean(name) + '|' + clean(district)).toLowerCase();
-  const get = (row, index) => index < 0 ? '' : clean(row[index]);
+  const valueAt = (row, index) => index < 0 ? '' : clean(row[index]);
   const normalizeCode = value => {
     const raw = clean(value).toUpperCase();
     const full = raw.match(/(?:^|\b)SZ[-\s]*([A-Z]{5})[-\s]*\d{1,6}(?:\b|$)/);
     if (full) return full[1];
     const exact = raw.match(/^([A-Z]{5})$/);
     if (exact) return exact[1];
-    const token = raw.match(/(?:^|[^A-Z])([A-Z]{5})(?:[^A-Z]|$)/);
-    return token ? token[1] : '';
+    return '';
   };
-  say('📄 File mili: ' + file.name + '\nExcel read ho rahi hai...');
-  if (!window.XLSX) return say('❌ Excel library load nahi hui. Internet check karein ya page Ctrl+F5 se refresh karein.', true);
-  if (!supabaseClient) return say('❌ Pehle admin login karein.', true);
-  try {
-    say('Supabase village table aur permissions check ho rahi hain...');
-    const chk = await supabaseClient.from('villages').select('id,olt_code').limit(1);
-    if (chk.error) return say('❌ Supabase me villages table/permission ready nahi hai.\n\n1) Supabase → SQL Editor kholein.\n2) shanzone_fix.sql file ka SQL run karein.\n3) Page refresh karke Excel dobara import karein.\n\nSupabase error: ' + chk.error.message, true);
-    state.villages = await loadAllVillages({ strict: true });
+  const errText = error => [error?.message, error?.details, error?.hint, error?.code ? 'Code: ' + error.code : '']
+    .filter(Boolean).join('\n');
 
-    const book = /\.csv$/i.test(file.name)
+  say('📄 File mili: ' + file.name + '\nExcel file padh raha hoon...');
+  if (!window.XLSX) return say('❌ Excel reader load nahi hua. Internet connection check karke Ctrl+F5 karein.', true);
+  if (!supabaseClient) return say('❌ Supabase session nahi mili. Dobara admin login karein.', true);
+
+  const importButtons = [...document.querySelectorAll('button[onclick*="vilXl1"],button[onclick*="vilXl2"]')];
+  importButtons.forEach(button => { button.disabled = true; button.classList.add('opacity-50'); });
+  let removed = 0;
+  try {
+    say('Supabase connection, villages table aur read permission check ho rahi hain...');
+    const probe = await supabaseClient.from('villages').select('id,olt_code').limit(1);
+    if (probe.error) {
+      throw new Error('Supabase villages table/read permission error:\n' + errText(probe.error) +
+        '\n\nSupabase Dashboard → SQL Editor me downloaded shanzone_deep_fix.sql poora run karein.');
+    }
+    const current = await loadAllVillages({ strict: true });
+    state.villages = current;
+
+    const workbook = /\.csv$/i.test(file.name)
       ? XLSX.read(await file.text(), { type: 'string', raw: true })
       : XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    const sheetNames = book.SheetNames || [];
-    const canonical = sheetNames.find(n => n.trim().toLowerCase() === 'all_villages_olt');
-    // The ShanZone master workbook repeats the same villages in district tabs.
-    // Use All_Villages_OLT once to avoid duplicate processing of those copies.
-    const sheetsToRead = canonical ? [canonical] : sheetNames;
-    const records = new Map();
-    const missingCodes = [];
-    const seenHeads = [];
-    let badRows = 0, duplicateRows = 0, sourceRows = 0;
+    const sheetNames = workbook.SheetNames || [];
+    if (!sheetNames.length) throw new Error('Workbook me koi readable worksheet nahi mili.');
+    const masterSheet = sheetNames.find(name => normHeader(name).replace(/ /g, '_') === 'all_villages_olt');
+    // Prefer the consolidated master sheet. District worksheets are copies of it.
+    const sheets = masterSheet ? [masterSheet] : sheetNames;
+    const parsed = new Map();
+    const conflicts = [];
+    const missingCodeRows = [];
+    const sheetWarnings = [];
+    let sourceRows = 0, duplicateRows = 0, headerFound = false;
 
-    const isVillageNameHeader = value => {
-      const h = clean(value).toLowerCase();
-      return (/village|gaon|gram|गांव|गाँव|ग्राम/.test(h) && !/code|hindi|हिन्दी|हिंदी|s\.?\s?no|count/.test(h)) ||
-        /^name\s*(\(\s*en(glish)?\s*\))?$/.test(h);
+    const isEnglishVillageHeader = raw => {
+      const h = normHeader(raw);
+      if (/hindi|हिन्दी|हिंदी|देवनागरी/.test(h)) return false;
+      return /^(village name|village|name|name en|name english|village name english|gram name|gaon name)$/.test(h) ||
+        (/village/.test(h) && !/code|count|s no|serial/.test(h));
     };
-    const findHeaderRow = rows => rows.slice(0, 50).findIndex(row => row.some(cell => isVillageNameHeader(cell)));
-    for (const sheetName of sheetsToRead) {
-      const ws = book.Sheets[sheetName];
-      if (!ws) continue;
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
-      const headerIndex = findHeaderRow(rows);
+    const isLikelyHeaderRow = row => row.some(isEnglishVillageHeader) &&
+      row.some(cell => /district|distt|dist\b|जिला|ज़िला/i.test(normHeader(cell))) &&
+      row.some(cell => /5\s*letter|olt\s*code|village\s*code|^code$/i.test(normHeader(cell)));
+
+    for (const sheetName of sheets) {
+      const worksheet = workbook.Sheets[sheetName];
+      if (!worksheet) continue;
+      const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', raw: false });
+      const headerIndex = rows.slice(0, 60).findIndex(isLikelyHeaderRow);
       if (headerIndex < 0) {
-        if (rows[0]) seenHeads.push(rows[0].map(clean).filter(Boolean).join(', '));
+        sheetWarnings.push(sheetName + ': recognized Village Name + District + OLT Code header nahi mila');
         continue;
       }
-      const headers = rows[headerIndex].map(clean);
-      const findCol = (regex, exclude) => headers.findIndex(h => regex.test(h) && !(exclude && exclude.test(h)));
-      const ci = {
-        name: headers.findIndex(isVillageNameHeader),
-        hi: findCol(/hindi|हिन्दी|हिंदी/i),
-        district: findCol(/district|^distt?\.?$|जिला|ज़िला/i),
-        tehsil: findCol(/tehsil|tahsil|तहसील/i, /^pin\s*[\/&]/i),
-        pin: findCol(/^pin(?:\s*(?:no\.?|number|code))?$/i),
-        pinTehsil: findCol(/pin.*teh|teh.*pin/i),
-        hub: findCol(/hub|zone/i),
-        code5: findCol(/5\s*[- ]?letter/i),
-        olt: findCol(/olt.*code|village.*code|^code$/i, /pin/i),
-        direction: findCol(/^direction$/i),
-        distance: findCol(/distance.*km|^distance$/i),
-        overlap: findCol(/overlap/i)
+      headerFound = true;
+      const headers = rows[headerIndex].map(normHeader);
+      const findColumn = (test, exclude) => headers.findIndex(h => test.test(h) && !(exclude && exclude.test(h)));
+      const col = {
+        name: headers.findIndex((h, i) => isEnglishVillageHeader(rows[headerIndex][i])),
+        district: findColumn(/^(district|distt?|dist|zila|jila|जिला|ज़िला)( name)?$/i),
+        tehsil: findColumn(/^(tehsil|tahsil|tehsil name|tahsil name)$/i),
+        pin: findColumn(/^pin( no| number| code)?$/i),
+        code5: findColumn(/^5\s*letter( code)?$/i),
+        olt: findColumn(/^(olt code|village code|code)$/i, /pin/i),
+        hindi: findColumn(/^(village name hindi|hindi name|name hi|हिंदी नाम|हिन्दी नाम)$/i)
       };
-      if (ci.name < 0) continue;
-      for (const row of rows.slice(headerIndex + 1)) {
-        const name = get(row, ci.name);
+      if (col.name < 0 || (col.code5 < 0 && col.olt < 0)) {
+        sheetWarnings.push(sheetName + ': Village Name ya OLT/5-Letter Code column nahi mila');
+        continue;
+      }
+      for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
+        const name = valueAt(row, col.name);
         if (!name) continue;
         sourceRows++;
-        const district = get(row, ci.district);
-        const pinTehsilRaw = get(row, ci.pinTehsil);
-        const rawCode = get(row, ci.code5) || get(row, ci.olt);
-        const code = normalizeCode(rawCode);
-        const pinFromCell = get(row, ci.pin);
-        const pinMatch = pinTehsilRaw.match(/\b\d{6}\b/);
-        const tehFromPin = pinTehsilRaw.replace(/^\s*\d{6}\s*\/?\s*/, '').replace(/\s*tehsil\s*$/i, '').trim();
+        const rawCode = valueAt(row, col.code5) || valueAt(row, col.olt);
+        const code = normalizeCode(rawCode) || normalizeCode(valueAt(row, col.olt));
+        if (!code) {
+          missingCodeRows.push({ sheet: sheetName, row: rowIndex + 1, name, rawCode });
+          continue;
+        }
+        const pinCell = valueAt(row, col.pin);
+        const pinMatch = pinCell.match(/\b\d{6}\b/);
         const data = {
           olt_code: code,
           name_en: name,
-          district: district || null,
-          tehsil: get(row, ci.tehsil) || tehFromPin || null,
-          pin: pinFromCell || (pinMatch ? pinMatch[0] : null),
-          name_hi: get(row, ci.hi) || null,
-          hub_zone: get(row, ci.hub) || null
+          name_hi: valueAt(row, col.hindi) || null,
+          district: valueAt(row, col.district) || null,
+          tehsil: valueAt(row, col.tehsil) || null,
+          pin: pinMatch ? pinMatch[0] : (pinCell || null)
         };
-        if (ci.direction >= 0) data.direction = get(row, ci.direction) || null;
-        if (ci.distance >= 0) data.distance_km = Number(get(row, ci.distance)) || null;
-        if (ci.overlap >= 0) data.overlap = /^(1|true|yes|y)$/i.test(get(row, ci.overlap));
-        if (!code) { missingCodes.push(data); continue; }
-        if (code.length !== 5) { badRows++; continue; }
-        if (records.has(code)) {
-          const old = records.get(code);
-          if (normKey(old.name_en, old.district) !== normKey(data.name_en, data.district)) badRows++;
-          else duplicateRows++;
+        if (parsed.has(code)) {
+          const previous = parsed.get(code);
+          if (normKey(previous.name_en, previous.district) !== normKey(data.name_en, data.district)) {
+            conflicts.push(`${code}: ${previous.name_en} (${previous.district || '—'}) / ${data.name_en} (${data.district || '—'})`);
+          } else {
+            duplicateRows++;
+          }
           continue;
         }
-        records.set(code, data);
+        parsed.set(code, data);
       }
     }
 
-    if (!records.size && !missingCodes.length) {
-      return say('❌ Excel me Village Name header nahi mila.\nExpected headings: Village Name, Distt/District, Tehsil, PIN, 5-Letter Code ya OLT Code.\n\nSheets me mile headings: ' + (seenHeads.join(' | ') || 'koi valid heading nahi'), true);
+    if (!headerFound) throw new Error('Excel header row detect nahi hui. Expected headers: Village Name, Distt, Tehsil, PIN, 5-Letter Code, OLT Code.\n' + sheetWarnings.join('\n'));
+    if (!parsed.size) throw new Error('Koi valid village record nahi mila.\nVillage rows: ' + sourceRows + '\nMissing/invalid OLT code rows: ' + missingCodeRows.length + '\n' + sheetWarnings.join('\n'));
+    if (missingCodeRows.length) {
+      const sample = missingCodeRows.slice(0, 8).map(r => `${r.sheet} row ${r.row}: ${r.name} [${r.rawCode || 'code blank'}]`).join('\n');
+      throw new Error(`Import rok diya: ${missingCodeRows.length} village rows me valid 5-letter OLT code nahi mila. Koi data write nahi hua.\n\n${sample}`);
     }
-    const existingByName = new Map(state.villages.map(v => [normKey(v.name_en, v.district), v.olt_code]));
-    const usedCodes = new Set([...state.villages.map(v => v.olt_code), ...records.keys()]);
-    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    let generated = 0;
-    for (const data of missingCodes) {
-      const k = normKey(data.name_en, data.district);
-      let code = existingByName.get(k);
-      if (!code || !/^[A-Z]{5}$/.test(code) || records.has(code)) {
-        const lettersOnly = data.name_en.toUpperCase().replace(/[^A-Z]/g, '') || 'GAON';
-        const base = (lettersOnly[0] + lettersOnly.slice(1).replace(/[AEIOU]/g, '') + lettersOnly.slice(1)).padEnd(5, 'X').slice(0, 5);
-        code = base;
-        let n = 0;
-        while (usedCodes.has(code) && n < 17576) {
-          const a = Math.floor(n / 676), b = Math.floor(n / 26) % 26, c = n % 26;
-          code = base.slice(0, 2) + letters[a] + letters[b] + letters[c];
-          n++;
-        }
-        if (usedCodes.has(code)) { badRows++; continue; }
-        generated++;
-      }
-      data.olt_code = code;
-      records.set(code, data);
-      usedCodes.add(code);
-    }
-    if (!records.size) return say('❌ Koi valid village record nahi mila. Excel headings aur OLT code check karein.', true);
+    if (conflicts.length) throw new Error('Ek hi OLT code alag villages ko diya gaya hai. Safety ke liye import roka gaya; koi data write nahi hua.\n\n' + conflicts.slice(0, 10).join('\n'));
 
-    const have = new Map(state.villages.map(v => [v.olt_code, v]));
-    const customerCounts = vilCountMap();
-    const fresh = [], fix = [];
-    records.forEach(data => {
-      const old = have.get(data.olt_code);
-      if (!old) { fresh.push(data); return; }
-      const changed = replace
-        ? (old.name_en !== data.name_en || (old.district || '') !== (data.district || '') || vilPin(old) !== (data.pin || '') || vilTeh(old) !== (data.tehsil || ''))
-        : ((!vilPin(old) && data.pin) || (!vilTeh(old) && data.tehsil) || (!old.district && data.district) || (!old.name_hi && data.name_hi) || (!old.hub_zone && data.hub_zone));
-      if (changed) {
-        fix.push(replace ? data : {
-          ...data,
-          name_en: old.name_en || data.name_en,
-          district: old.district || data.district,
-          pin: vilPin(old) || data.pin,
-          tehsil: vilTeh(old) || data.tehsil,
-          name_hi: old.name_hi || data.name_hi,
-          hub_zone: old.hub_zone || data.hub_zone
-        });
-      }
+    const existingByCode = new Map(current.map(v => [String(v.olt_code || '').toUpperCase(), v]));
+    const records = [...parsed.values()].map(data => {
+      const old = existingByCode.get(data.olt_code) || {};
+      const pin = data.pin || vilPin(old) || null;
+      const tehsil = data.tehsil || vilTeh(old) || null;
+      return {
+        olt_code: data.olt_code,
+        name_en: data.name_en || old.name_en,
+        name_hi: data.name_hi || old.name_hi || null,
+        district: data.district || old.district || null,
+        tehsil,
+        pin,
+        pin_tehsil: [pin, tehsil].filter(Boolean).join(' / ') || old.pin_tehsil || null,
+        hub_zone: old.hub_zone || null,
+        direction: old.direction || null,
+        distance_km: old.distance_km ?? null,
+        overlap: old.overlap ?? false,
+        last_serial: Number(old.last_serial || 0)
+      };
     });
-    const extra = [...have.keys()].filter(code => !records.has(code));
-    const drop = replace && !badRows ? extra.filter(code => !(customerCounts[code] > 0)) : [];
-    const keep = replace ? extra.filter(code => customerCounts[code] > 0) : extra;
-    if (generated || duplicateRows || badRows) {
-      if (!confirm(`Excel validation:\nValid unique villages: ${records.size.toLocaleString()}\nSource data rows: ${sourceRows.toLocaleString()}\nNew 5-letter codes generated: ${generated}\nDuplicate rows skipped: ${duplicateRows}\nInvalid/conflicting rows skipped: ${badRows}\n\nAage badhein?`)) return say('Cancel kiya. Database me koi change nahi hua.');
-    }
-    if (!fresh.length && !fix.length && !drop.length) {
-      return say(`✅ Excel data validate ho gaya.\nVillages: ${records.size.toLocaleString()}\nDatabase me koi change zaroori nahi tha.` + (keep.length ? `\nExtra villages retained: ${keep.length}` : ''));
-    }
-    const confirmMessage = replace
-      ? `EXCEL SE POORA REFRESH\n\nExcel me valid villages: ${records.size.toLocaleString()}\nNaye add: ${fresh.length}\nUpdate: ${fix.length}\nDelete (Excel me nahi, zero customers): ${drop.length}\nExtra but customers wale retained: ${keep.length}\n\nPurani list ka JSON backup download hoga. Continue karein?`
-      : `Excel me valid unique villages: ${records.size.toLocaleString()}\n\nNaye add: ${fresh.length}\nMissing PIN/Tehsil/metadata update: ${fix.length}\nAlready existing: ${records.size - fresh.length}\n\nContinue karein?`;
-    if (!confirm(confirmMessage)) return say('Cancel kiya. Database me koi change nahi hua.');
+    const fresh = records.filter(row => !existingByCode.has(row.olt_code));
+    const already = records.length - fresh.length;
+    const customerCodes = new Set(state.customers.map(c => String(c.pppoe_username || '').toUpperCase().match(/^SZ-([A-Z]{5})-\d+/)?.[1]).filter(Boolean));
+    const sourceCodes = new Set(records.map(row => row.olt_code));
+    const extra = current.filter(row => !sourceCodes.has(String(row.olt_code || '').toUpperCase()));
+    const drop = replace ? extra.filter(row => !customerCodes.has(String(row.olt_code || '').toUpperCase())) : [];
+    const keep = replace ? extra.filter(row => customerCodes.has(String(row.olt_code || '').toUpperCase())) : extra;
 
+    // File selection itself authorizes a normal, non-destructive upsert. Only
+    // the explicit full-refresh path asks for confirmation before deleting rows.
     if (replace) {
+      const ok = confirm(`FULL VILLAGE REFRESH\n\nExcel valid villages: ${records.length.toLocaleString()}\nNew: ${fresh.length.toLocaleString()}\nExisting/update: ${already.toLocaleString()}\nOld villages to delete: ${drop.length.toLocaleString()}\nCustomer-linked villages retained: ${keep.length.toLocaleString()}\n\nBackup download hoga. Kya aap continue karna chahte hain?`);
+      if (!ok) return say('Full refresh cancel hua. Database me koi change nahi kiya. Normal Import Excel button se safe upsert kar sakte hain.');
       const backup = document.createElement('a');
-      backup.href = URL.createObjectURL(new Blob([JSON.stringify(state.villages, null, 2)], { type: 'application/json' }));
-      backup.download = `villages_backup_${new Date().toLocaleDateString('en-CA')}.json`;
-      backup.click();
-      setTimeout(() => URL.revokeObjectURL(backup.href), 1500);
+      const backupUrl = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' }));
+      backup.href = backupUrl;
+      backup.download = `villages_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(backup); backup.click(); backup.remove();
+      setTimeout(() => URL.revokeObjectURL(backupUrl), 1500);
     }
-    const rowsToUpsert = [...fresh, ...fix];
-    for (let i = 0; i < rowsToUpsert.length; i += 400) {
-      say(`Supabase me import ho raha hai... ${Math.min(i + 400, rowsToUpsert.length).toLocaleString()} / ${rowsToUpsert.length.toLocaleString()}`);
-      const batch = rowsToUpsert.slice(i, i + 400).map(data => {
-        const old = have.get(data.olt_code) || {};
-        return {
-          ...data,
-          name_hi: data.name_hi || old.name_hi || null,
-          hub_zone: data.hub_zone || old.hub_zone || null,
-          direction: data.direction || old.direction || null,
-          distance_km: data.distance_km ?? old.distance_km ?? null,
-          overlap: data.overlap ?? old.overlap ?? false,
-          last_serial: Number(old.last_serial || 0),
-          pin_tehsil: [data.pin || vilPin(old), data.tehsil || vilTeh(old)].filter(Boolean).join(' / ') || null
-        };
-      });
-      const { error } = await supabaseClient.from('villages').upsert(batch, { onConflict: 'olt_code' });
-      if (error) throw new Error('Import batch failed: ' + error.message);
+
+    let completed = 0;
+    for (let i = 0; i < records.length; i += 250) {
+      const batch = records.slice(i, i + 250);
+      say(`Supabase import chal raha hai... ${completed.toLocaleString()} / ${records.length.toLocaleString()}\nNew rows: ${fresh.length.toLocaleString()} | Existing rows: ${already.toLocaleString()}\nBatch ${Math.floor(i / 250) + 1} / ${Math.ceil(records.length / 250)}`);
+      const result = await supabaseClient.from('villages').upsert(batch, { onConflict: 'olt_code' });
+      if (result.error) {
+        const hint = /unique|on conflict|no unique|42P10/i.test(errText(result.error))
+          ? '\n\nolt_code par UNIQUE index missing hai. SQL fix file run karein.'
+          : '';
+        throw new Error(`Batch ${Math.floor(i / 250) + 1} failed after ${completed} rows.\n${errText(result.error)}${hint}\n\nSame Excel dobara import karna safe hai; upsert duplicate rows create nahi karega.`);
+      }
+      completed += batch.length;
     }
-    for (let i = 0; i < drop.length; i += 200) {
-      say(`Excel me na hone wale purane codes remove ho rahe hain... ${Math.min(i + 200, drop.length)} / ${drop.length}`);
-      const { error } = await supabaseClient.from('villages').delete().in('olt_code', drop.slice(i, i + 200));
-      if (error) throw new Error('Old village cleanup failed: ' + error.message);
+
+    if (replace && drop.length) {
+      for (let i = 0; i < drop.length; i += 200) {
+        const codes = drop.slice(i, i + 200).map(row => row.olt_code);
+        const delResult = await supabaseClient.from('villages').delete().in('olt_code', codes).select('olt_code');
+        if (delResult.error) throw new Error('Import successful, lekin old village cleanup fail hua.\n' + errText(delResult.error));
+        removed += (delResult.data || []).length;
+      }
     }
+
+    say('Import save ho gaya. Supabase se records dobara read karke verify kar raha hoon...');
     await refreshAllData();
-    say(`✅ ${replace ? 'Full refresh' : 'Import'} complete.\nExcel valid unique villages: ${records.size.toLocaleString()}\nNaye add: ${fresh.length}\nUpdate: ${fix.length}\nDatabase total villages: ${state.villages.length.toLocaleString()}` +
-      (drop.length ? `\nRemoved old villages: ${drop.length}` : '') +
-      (keep.length ? `\nCustomers wale extra villages retained: ${keep.length}` : '') +
-      (generated ? `\nAuto-generated codes: ${generated}` : '') +
-      (duplicateRows ? `\nDuplicate rows skipped: ${duplicateRows}` : '') +
-      (badRows ? `\nInvalid/conflicting rows skipped: ${badRows}` : ''));
+    const verified = await loadAllVillages({ strict: true });
+    const verifiedCodes = new Set(verified.map(row => String(row.olt_code || '').toUpperCase()));
+    const missingAfterSave = records.filter(row => !verifiedCodes.has(row.olt_code)).length;
+    const oldRowsStillPresent = replace ? drop.filter(row => verifiedCodes.has(String(row.olt_code || '').toUpperCase())).length : 0;
+    state.villages = verified;
+    window.__villagesMissing = false;
+    window.__villagesLoadError = '';
+    renderVillages();
+    if (missingAfterSave || oldRowsStillPresent) {
+      throw new Error(`Supabase reload verification mismatch. Imported village codes missing: ${missingAfterSave}. Full-refresh me remove hone chahiye the lekin abhi bhi present old villages: ${oldRowsStillPresent}. SELECT/DELETE RLS policy verify karein; success confirm nahi kiya gaya.`);
+    }
+    say(`✅ ${replace ? 'Full refresh' : 'Excel import'} successfully complete.\n\nExcel source rows: ${sourceRows.toLocaleString()}\nUnique valid villages: ${records.length.toLocaleString()}\nNew rows: ${fresh.length.toLocaleString()}\nExisting rows upserted: ${already.toLocaleString()}\nDuplicate rows skipped: ${duplicateRows.toLocaleString()}\nDatabase me verify hue: ${verified.length.toLocaleString()}\n${replace ? 'Old villages removed: ' + removed.toLocaleString() + '\nCustomer-linked old villages retained: ' + keep.length.toLocaleString() : 'Old database villages retained: ' + keep.length.toLocaleString()}`);
+    if (typeof showToast === 'function') showToast(`✅ ${records.length.toLocaleString()} Excel villages Supabase me verify ho gaye.`);
   } catch (error) {
     console.error('Village import failed:', error);
-    say('❌ Import failed: ' + (error?.message || error) + '\n\nCheck karein: villages table, olt_code unique index, authenticated INSERT/UPDATE policy, aur PIN/Tehsil columns. shanzone_fix.sql SQL Editor me run karna zaroori ho sakta hai.', true);
+    const message = error?.message || String(error);
+    window.__villagesLoadError = message;
+    updateVillageDbStatus();
+    say('❌ Village import/verification fail hua:\n' + message + '\n\nAbhi tak completed batches retry karne ke liye same Excel dobara import karein. Upsert repeat-safe hai.', true);
+  } finally {
+    importButtons.forEach(button => { button.disabled = false; button.classList.remove('opacity-50'); });
   }
 }
 </script>

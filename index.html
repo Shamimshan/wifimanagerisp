@@ -801,7 +801,7 @@ body{background-color:#eef3fa}
           </form>
         </details>
         <!-- Invoice Builder Card -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 text-xs no-print">
+        <div id="invoiceBuilder" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 text-xs no-print">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-sm text-slate-900">1. Build GST Invoice</h3>
             <div class="flex items-center gap-2">
@@ -857,8 +857,11 @@ body{background-color:#eef3fa}
             <div class="p-3 bg-slate-50/60"><button type="button" onclick="addInvItem()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">➕ Add Item</button></div>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
-            <button type="button" onclick="saveInvoiceToCloud()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+            <button id="btnSaveInvoice" type="button" onclick="saveInvoiceToCloud()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
               💾 Save & Issue Invoice
+            </button>
+            <button id="btnCancelInvoiceEdit" type="button" onclick="cancelInvoiceEdit()" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold cursor-pointer">
+              Cancel Edit
             </button>
             <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
               🖨️ Print / Save PDF
@@ -976,6 +979,7 @@ body{background-color:#eef3fa}
             <p class="text-xs text-slate-500 mt-0.5">Har gaon ka unique 5-letter code. PPPoE ID format: <b class="font-mono">SZ-PRTCK-001</b> (SZ - gaon code - serial)</p>
           </div>
           <button onclick="exportVillagesCsv()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">⬇️ Export CSV</button>
+          <button type="button" onclick="downloadSupabaseSetupSql()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">⚙️ Download Supabase SQL</button>
           <button type="button" onclick="document.getElementById('vilXl1').click()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">📥 Import Excel</button><input id="vilXl1" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this)">
           <button type="button" onclick="document.getElementById('vilXl2').click()" class="px-3.5 py-2 rounded-xl bg-white border-2 border-red-500 text-red-600 hover:bg-red-50 text-xs font-bold">🔄 Excel se poora refresh</button><input id="vilXl2" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this, true)">
         </div>
@@ -2834,6 +2838,9 @@ boot();
         footer_note: "Thank you for choosing Shan WiFi. Timely renewal ensures uninterrupted internet."
       }
     };
+    let editingInvoiceId = null;
+    let editingInvoiceNumber = null;
+
     // ================= LEDGER CLASSIFICATION (SALES vs PURCHASE vs EXPENSE) =================
     function classifyTransaction(tx) {
       const t = (tx.type || "").toLowerCase();
@@ -3129,7 +3136,7 @@ boot();
       const taxSplit = document.getElementById("setTaxSplit")?.value || comp.default_gst_mode || "INTRA";
       const inv = calcInvoice(invItems(), mode);
       document.querySelectorAll("#invItemsBox [data-row]").forEach((r, i) => r.querySelector(".it-total").textContent = `₹${inv.lines[i].g.total.toFixed(2)}`);
-      const invNum = `${comp.invoice_prefix || "SWF-"}${comp.next_invoice_no || 1001}`;
+      const invNum = editingInvoiceNumber || `${comp.invoice_prefix || "SWF-"}${comp.next_invoice_no || 1001}`;
       const gstClean = cleanGstinText(comp.gstin);
       const T = (id, v) => document.getElementById(id).textContent = v;
       T("printCompanyName", comp.company_name || "Shan WiFi"); T("printTagline", comp.tagline || ""); T("printAddress", comp.address || "");
@@ -3160,9 +3167,10 @@ boot();
       const mode = document.getElementById("invGstMode").value || "INCLUSIVE";
       const taxSplit = document.getElementById("setTaxSplit")?.value || comp.default_gst_mode || "INTRA";
       const items = invItems();
-      if (!items.length || !items.some(i => i.qty * i.price > 0)) return showToast("Kam se kam ek item ka rate daalein.");
+      if (!items.length || !items.some(i => Number(i.qty) * Number(i.price) > 0)) return showToast("Kam se kam ek item ka rate daalein.");
       const inv = calcInvoice(items, mode);
-      const invNum = `${comp.invoice_prefix || "SWF-"}${comp.next_invoice_no || 1001}`;
+      const isEditing = !!editingInvoiceId;
+      const invNum = isEditing ? (editingInvoiceNumber || document.getElementById("printInvNumber").textContent.replace(/^Invoice #:\s*/, "")) : `${comp.invoice_prefix || "SWF-"}${comp.next_invoice_no || 1001}`;
       const half = round2(inv.gst / 2);
       const record = {
         invoice_number: invNum, customer_id: custId,
@@ -3172,26 +3180,53 @@ boot();
         customer_gstin: cleanGstinText(document.getElementById("invCustGstin").value),
         plan_name: items.map(i => i.desc).join(", ").slice(0, 250), plan_cost: 0,
         amount_paid: inv.total, profit_amount: 0, taxable_amount: inv.base,
-        gst_rate: Math.max(...items.map(i => i.rate)),
+        gst_rate: Math.max(...items.map(i => Number(i.rate || 0))),
         cgst_amount: taxSplit === "IGST" ? 0 : half, sgst_amount: taxSplit === "IGST" ? 0 : half, igst_amount: taxSplit === "IGST" ? inv.gst : 0,
         total_with_gst: inv.total,
         invoice_date: document.getElementById("invDate").value || new Date().toISOString().slice(0, 10),
         items: items.map(i => ({ ...i, gst_mode: mode }))
       };
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from("invoices").insert([record]);
-        if (error) return showToast(error.message);
-        comp.next_invoice_no = Number(comp.next_invoice_no || 1001) + 1;
-        await supabaseClient.from("company_settings").upsert([{ id: "default", ...comp }]);
-        const { data } = await supabaseClient.from("invoices").select("*").order("created_at", { ascending: false });
-        state.invoices = data || state.invoices;
-      } else {
-        state.invoices.unshift({ id: String(Date.now()), ...record });
-        comp.next_invoice_no = Number(comp.next_invoice_no || 1001) + 1;
+      const btn = document.getElementById("btnSaveInvoice");
+      if (btn) { btn.disabled = true; }
+      try {
+        if (supabaseClient) {
+          if (isEditing) {
+            const { error } = await supabaseClient.from("invoices").update(record).eq("id", editingInvoiceId);
+            if (error) return showToast("Invoice update nahi hua: " + error.message);
+            const { data, error: verifyError } = await supabaseClient.from("invoices").select("*").eq("id", editingInvoiceId).maybeSingle();
+            if (verifyError) return showToast("Invoice update request ke baad verify nahi ho paya: " + verifyError.message);
+            if (!data) return showToast("Invoice update nahi hua. Supabase me invoices UPDATE policy/permission chahiye; shanzone_fix.sql run karein.");
+            state.invoices = state.invoices.map(x => String(x.id) === String(editingInvoiceId) ? data : x);
+          } else {
+            const { error } = await supabaseClient.from("invoices").insert([record]);
+            if (error) return showToast(error.message);
+            comp.next_invoice_no = Number(comp.next_invoice_no || 1001) + 1;
+            const { error: settingsError } = await supabaseClient.from("company_settings").upsert([{ id: "default", ...comp }]);
+            if (settingsError) console.warn("Invoice saved, but invoice counter settings did not update:", settingsError);
+            const { data, error: listError } = await supabaseClient.from("invoices").select("*").order("created_at", { ascending: false });
+            if (!listError) state.invoices = data || state.invoices;
+          }
+        } else {
+          if (isEditing) {
+            state.invoices = state.invoices.map(x => String(x.id) === String(editingInvoiceId) ? { ...x, ...record } : x);
+          } else {
+            state.invoices.unshift({ id: String(Date.now()), ...record });
+            comp.next_invoice_no = Number(comp.next_invoice_no || 1001) + 1;
+          }
+        }
+        localStorage.setItem("isp_company_settings", JSON.stringify(comp));
+        const wasEditing = isEditing;
+        editingInvoiceId = null;
+        editingInvoiceNumber = null;
+        document.getElementById("btnSaveInvoice").textContent = "💾 Save & Issue Invoice";
+        document.getElementById("btnCancelInvoiceEdit").classList.add("hidden");
+        syncCompanySettingsUI(); buildInvoiceFromInputs(); renderSavedInvoices();
+        showToast(wasEditing ? `Invoice ${invNum} updated successfully!` : `Invoice ${invNum} saved!`);
+      } catch (err) {
+        showToast("Invoice save error: " + (err?.message || err));
+      } finally {
+        if (btn) btn.disabled = false;
       }
-      localStorage.setItem("isp_company_settings", JSON.stringify(comp));
-      syncCompanySettingsUI(); buildInvoiceFromInputs(); renderSavedInvoices();
-      showToast(`Invoice ${invNum} saved!`);
     }
     function renderSavedInvoices() {
       const tbody = document.getElementById("savedInvoicesBody");
@@ -3208,16 +3243,30 @@ boot();
           <td class="py-2.5 px-3 text-blue-700">${Number(inv.gst_rate || 0)}% (₹${Number((inv.igst_amount || 0) || ((inv.cgst_amount || 0) + (inv.sgst_amount || 0))).toFixed(2)})</td>
           <td class="py-2.5 px-3 font-bold text-slate-900">₹${Number(inv.total_with_gst || 0).toFixed(2)}</td>
           <td class="py-2.5 px-3">
-            <button onclick="loadInvoiceByIndex(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium cursor-pointer">
-              Load & Print
+            <button onclick="loadInvoiceByIndex(${idx})" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium cursor-pointer">
+              ✏️ Edit Invoice
             </button>
           </td>
         </tr>
       `).join("");
     }
+    function cancelInvoiceEdit() {
+      editingInvoiceId = null;
+      editingInvoiceNumber = null;
+      const saveBtn = document.getElementById("btnSaveInvoice");
+      if (saveBtn) saveBtn.textContent = "💾 Save & Issue Invoice";
+      const cancelBtn = document.getElementById("btnCancelInvoiceEdit");
+      if (cancelBtn) cancelBtn.classList.add("hidden");
+      buildInvoiceFromInputs();
+      showToast("Invoice edit mode cancelled. Current form ab new invoice ke liye ready hai.");
+    }
     function loadInvoiceByIndex(idx) {
       const inv = state.invoices[idx];
-      if (!inv) return;
+      if (!inv) return showToast("Saved invoice nahi mila. List refresh karein.");
+      if (supabaseClient && !inv.id) return showToast("Is saved invoice ka database ID missing hai; edit nahi ho sakta.");
+      editingInvoiceId = inv.id || null;
+      editingInvoiceNumber = inv.invoice_number || null;
+      document.getElementById("invCustomerSelect").value = inv.customer_id || "";
       document.getElementById("invCustName").value = inv.customer_name || "";
       document.getElementById("invCustPhone").value = inv.customer_phone || "";
       document.getElementById("invCustAddr").value = inv.customer_address || "";
@@ -3227,9 +3276,97 @@ boot();
         : [{ desc: inv.plan_name || "Service", qty: 1, price: Number(inv.amount_paid || inv.total_with_gst || 0), rate: Number(inv.gst_rate ?? 18), gst_mode: "INCLUSIVE" }];
       document.getElementById("invGstMode").value = its[0].gst_mode || "INCLUSIVE";
       setInvItems(its);
+      document.getElementById("btnSaveInvoice").textContent = `💾 Update Invoice ${inv.invoice_number || ""}`;
+      document.getElementById("btnCancelInvoiceEdit").classList.remove("hidden");
+      buildInvoiceFromInputs();
       document.getElementById("printInvNumber").textContent = `Invoice #: ${inv.invoice_number}`;
-      document.getElementById("invoicePrintable").scrollIntoView({ behavior: "smooth" });
+      document.getElementById("invoiceBuilder").scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast(`Invoice ${inv.invoice_number} edit mode mein khul gaya.`);
     }
+    const SHANZONE_SETUP_SQL = `-- ShanZone: villages import, ledger DELETE, and saved invoice EDIT setup
+-- Run this script once in Supabase Dashboard -> SQL Editor -> New query.
+-- Access is restricted to authenticated users of this Supabase project.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.villages (
+  id uuid primary key default gen_random_uuid(),
+  name_en text not null,
+  name_hi text,
+  olt_code text not null,
+  district text,
+  tehsil text,
+  pin text,
+  pin_tehsil text,
+  hub_zone text,
+  direction text,
+  distance_km numeric(10,2),
+  overlap boolean not null default false,
+  last_serial integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+alter table public.villages add column if not exists name_en text;
+alter table public.villages add column if not exists name_hi text;
+alter table public.villages add column if not exists olt_code text;
+alter table public.villages add column if not exists district text;
+alter table public.villages add column if not exists tehsil text;
+alter table public.villages add column if not exists pin text;
+alter table public.villages add column if not exists pin_tehsil text;
+alter table public.villages add column if not exists hub_zone text;
+alter table public.villages add column if not exists direction text;
+alter table public.villages add column if not exists distance_km numeric(10,2);
+alter table public.villages add column if not exists overlap boolean not null default false;
+alter table public.villages add column if not exists last_serial integer not null default 0;
+alter table public.villages add column if not exists created_at timestamptz not null default now();
+
+create unique index if not exists villages_olt_code_unique_idx on public.villages (olt_code);
+create index if not exists villages_district_name_idx on public.villages (district, name_en);
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.villages to authenticated;
+alter table public.villages enable row level security;
+drop policy if exists shanzone_villages_authenticated_all on public.villages;
+create policy shanzone_villages_authenticated_all on public.villages
+  for all to authenticated using (true) with check (true);
+
+-- Fix the Sales / Purchase / Expense ledger Delete action.
+do $$
+begin
+  if to_regclass('public.transactions') is not null then
+    execute 'grant select, delete on table public.transactions to authenticated';
+    -- Keep the table's existing RLS state; only add the missing DELETE policy.
+    execute 'drop policy if exists shanzone_transactions_authenticated_delete on public.transactions';
+    execute 'create policy shanzone_transactions_authenticated_delete on public.transactions for delete to authenticated using (true)';
+  end if;
+end $$;
+
+-- Allow existing saved GST invoices to be edited from the invoice screen.
+do $$
+begin
+  if to_regclass('public.invoices') is not null then
+    execute 'grant select, update on table public.invoices to authenticated';
+    -- Keep the table's existing RLS state; only add the missing UPDATE policy.
+    execute 'drop policy if exists shanzone_invoices_authenticated_update on public.invoices';
+    execute 'create policy shanzone_invoices_authenticated_update on public.invoices for update to authenticated using (true) with check (true)';
+  end if;
+end $$;
+
+-- Notes:
+-- 1) This app uses Supabase Auth; these policies allow signed-in users only.
+-- 2) If your project has more than one untrusted authenticated user, replace
+--    the USING/WITH CHECK true conditions with an admin-role/email restriction.
+`;
+    function downloadSupabaseSetupSql() {
+      const blob = new Blob([SHANZONE_SETUP_SQL], { type: "text/sql;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "shanzone_fix.sql";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast("shanzone_fix.sql download ho gayi. Isse Supabase SQL Editor me run karein.");
+    }
+
     // ================= SUPABASE INIT & AUTH =================
     function getSupabaseCredentials() {
       const savedUrl = localStorage.getItem("isp_supa_url");
@@ -3584,12 +3721,19 @@ boot();
     // ================= VILLAGES / OLT CODES + PPPOE GUARD =================
     const PPPOE_RE = /^SZ-([A-Z]{5})-(\d{3,6})$/;
     let vilEditId = null, vilLimit = 100;
-    async function loadAllVillages() {
+    async function loadAllVillages(options = {}) {
       let all = [], from = 0;
       for (;;) {
         const { data, error } = await supabaseClient.from("villages").select("*").order("district").order("name_en").range(from, from + 999);
-        if (error || !data) break;
-        all = all.concat(data); if (data.length < 1000) break; from += 1000;
+        if (error) {
+          if (options.strict) throw new Error("Villages table read nahi ho paayi: " + error.message);
+          console.error("Villages load failed:", error);
+          break;
+        }
+        if (!data) break;
+        all = all.concat(data);
+        if (data.length < 1000) break;
+        from += 1000;
       }
       return all;
     }
@@ -5261,14 +5405,49 @@ boot();
       showToast("CA GST & Profit Excel report downloaded!");
     }
     async function deleteRow(table, id) {
+      const allowedTables = new Set(["towers", "customers", "transactions", "devices", "complaints"]);
+      if (!allowedTables.has(table)) return showToast("Delete action is not enabled for this record type.");
+      if (!supabaseClient) return showToast("Supabase connect nahi hai. Dobara login karein.");
       let ask = "⚠️ WARNING\n\nYe record hamesha ke liye delete ho jayega. Pakka?";
-      if (table === "customers") { const c = state.customers.find(x => x.id === id); if (c) ask = `⚠️ WARNING\n\n${c.name} ka record hamesha ke liye delete hoga.` + (c.pppoe_username ? `\n\nPPPoE ID ${c.pppoe_username} delete ke baad bhi dobara kisi ko nahi milegi.` : "") + `\n\nPakka delete karein?`; }
+      if (table === "customers") {
+        const customer = state.customers.find(x => String(x.id) === String(id));
+        if (customer) ask = `⚠️ WARNING\n\n${customer.name} ka record hamesha ke liye delete hoga.` +
+          (customer.pppoe_username ? `\n\nPPPoE ID ${customer.pppoe_username} delete ke baad bhi dobara kisi ko nahi milegi.` : "") + "\n\nPakka delete karein?";
+      }
+      if (table === "transactions") {
+        const tx = state.transactions.find(x => String(x.id) === String(id));
+        if (tx) ask = `⚠️ Ledger entry delete karein?\n\n${tx.date || ""} · ${tx.category || "Entry"} · ₹${Number(tx.amount || 0).toFixed(2)}\n\nYe action permanent hai.`;
+      }
       if (!confirm(ask)) return;
-      const { data, error } = await supabaseClient.from(table).delete().eq("id", id).select("id");
-      if (error) return alert("Delete nahi hua: " + error.message);
-      if (!data || !data.length) return alert("Delete nahi hua: database ne is row ko hatane ki permission nahi di.\n\nSupabase SQL Editor me shanzone_fix.sql ek baar run karein, phir dobara Delete karein.");
-      showToast("Deleted.");
-      refreshAllData();
+      try {
+        const { data: before, error: readError } = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
+        if (readError) return showToast("Record verify nahi hua: " + readError.message);
+        if (!before) {
+          await refreshAllData();
+          return showToast("Record pehle hi delete ho chuka hai ya access nahi hai. List refresh kar di.");
+        }
+        const { error: deleteError } = await supabaseClient.from(table).delete().eq("id", id);
+        if (deleteError) {
+          const policyHint = /permission|row-level|policy|not allowed|42501/i.test(deleteError.message || "")
+            ? "\nSupabase SQL Editor me shanzone_fix.sql run karein aur authenticated DELETE policy/grant check karein."
+            : "";
+          return showToast("Delete nahi hua: " + deleteError.message + policyHint);
+        }
+        // Do not rely on DELETE .select() returning rows: an RLS SELECT policy can hide
+        // the returned representation even when the DELETE statement was accepted.
+        const { data: remaining, error: verifyError } = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
+        if (verifyError) {
+          await refreshAllData();
+          return showToast("Delete request complete, lekin verify nahi ho paya: " + verifyError.message);
+        }
+        if (remaining) {
+          return showToast("Delete block hua: Supabase RLS DELETE policy/permission missing hai. shanzone_fix.sql run karein.");
+        }
+        showToast("Record successfully deleted.");
+        await refreshAllData();
+      } catch (error) {
+        showToast("Delete error: " + (error?.message || error));
+      }
     }
     function esc(str) {
       return String(str ?? "")
@@ -5769,102 +5948,224 @@ switchTab = function (t) { _sw3(t); if (t === 'backup') BK.info(); };
 function vilPin(v) { if (v.pin) return v.pin; const m = String(v.pin_tehsil || '').match(/^\s*(\d{6})\b/); return m ? m[1] : ''; }
 function vilTeh(v) { if (v.tehsil) return v.tehsil; return String(v.pin_tehsil || '').replace(/^\s*\d{6}\s*\/?\s*/, '').replace(/\s*tehsil\s*$/i, '').trim(); }
 async function vilImport(inp, replace) {
-  const file = inp.files[0]; inp.value = '';
+  const file = inp.files && inp.files[0];
+  inp.value = '';
   if (!file) return;
-  let log = document.getElementById('vilImportLog');
-  const say = (t, bad) => { if (!log) { alert(t); return; } if (log.scrollIntoView) log.scrollIntoView({ block: 'nearest' }); log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' + (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-blue-50 border-blue-200 text-blue-900'); log.textContent = t; };
-  say('📄 File mili: ' + file.name + '\nPadh raha hoon...');
-  if (!window.XLSX) return say('Excel library load nahi hui. Internet check karein ya page refresh (Ctrl+F5) karein.', 1);
-  if (!supabaseClient) return say('Pehle login karein.', 1);
+  const log = document.getElementById('vilImportLog');
+  const say = (message, bad) => {
+    if (!log) { alert(message); return; }
+    log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' +
+      (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-blue-50 border-blue-200 text-blue-900');
+    log.textContent = message;
+    log.scrollIntoView?.({ block: 'nearest' });
+  };
+  const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const normKey = (name, district) => (clean(name) + '|' + clean(district)).toLowerCase();
+  const get = (row, index) => index < 0 ? '' : clean(row[index]);
+  const normalizeCode = value => {
+    const raw = clean(value).toUpperCase();
+    const full = raw.match(/(?:^|\b)SZ[-\s]*([A-Z]{5})[-\s]*\d{1,6}(?:\b|$)/);
+    if (full) return full[1];
+    const exact = raw.match(/^([A-Z]{5})$/);
+    if (exact) return exact[1];
+    const token = raw.match(/(?:^|[^A-Z])([A-Z]{5})(?:[^A-Z]|$)/);
+    return token ? token[1] : '';
+  };
+  say('📄 File mili: ' + file.name + '\nExcel read ho rahi hai...');
+  if (!window.XLSX) return say('❌ Excel library load nahi hui. Internet check karein ya page Ctrl+F5 se refresh karein.', true);
+  if (!supabaseClient) return say('❌ Pehle admin login karein.', true);
   try {
-    const chk = await supabaseClient.from('villages').select('id,olt_code,name_en,name_hi,district,tehsil,pin,pin_tehsil,hub_zone,overlap').limit(1);
-    if (chk.error) return say('❌ Database me villages table tayyar nahi hai.\nSupabase → SQL Editor me shanzone_fix.sql run karein, page refresh karein, phir Excel import karein.\n\n(' + chk.error.message + ')', 1);
-    state.villages = await loadAllVillages();
-    const wb = /\.csv$/i.test(file.name) ? XLSX.read(await file.text(), { type: 'string', raw: true }) : XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    const map = new Map(); let bad = 0, dup = 0, made = 0;
-    const clean = t => String(t ?? '').replace(/\s+/g, ' ').trim();
-    const key = (n, d) => (clean(n) + '|' + clean(d)).toLowerCase();
-    const known = new Map(state.villages.map(v => [key(v.name_en, v.district), v.olt_code]));
-    const used = new Set(state.villages.map(v => v.olt_code)), noCode = [], seen = [];
-    const isName = c => /village|gaon|gram|गांव|गाँव|ग्राम/i.test(c) && !/code|hindi|हिन्दी|हिंदी|s\.? ?no|count/i.test(c) || /^\s*name( *\(?en(glish)?\)?)?\s*$/i.test(c);
-    for (const ws of Object.values(wb.Sheets)) {
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-      const h = rows.slice(0, 30).findIndex(r => r.some(c => isName(String(c))));
-      if (h < 0) { if (rows[0]) seen.push(rows[0].map(clean).filter(Boolean).join(', ')); continue; }
-      const head = rows[h].map(clean), col = (re, not) => head.findIndex(c => re.test(c) && !(not && not.test(c)));
-      const ci = { name: head.findIndex(isName), hi: col(/hindi|हिन्दी|हिंदी/i), dist: col(/district|^dist\.?$|जिला|ज़िला/i), teh: col(/tehsil|tahsil|तहसील/i, /^pin ?[\/&]/i), pin: col(/^pin(?! *[\/&] *teh)|pin ?code/i), pinTeh: col(/pin.*teh/i), hub: col(/hub|zone/i), code: col(/5.?letter|olt.*code|village.*code|^code$/i, /pin/i) };
-      const get = (r, i) => i < 0 ? '' : clean(r[i]);
-      for (const r of rows.slice(h + 1)) {
-        const name = get(r, ci.name), code = get(r, ci.code).toUpperCase().replace(/[^A-Z]/g, ''), district = get(r, ci.dist);
-        if (!name) { if (code) bad++; continue; }
-        const pt = get(r, ci.pinTeh);
-        const x = { olt_code: code, name_en: name, district: district || null, tehsil: get(r, ci.teh) || vilTeh({ pin_tehsil: pt }) || null, pin: get(r, ci.pin) || vilPin({ pin_tehsil: pt }) || null };
-        if (ci.hi >= 0) x.name_hi = get(r, ci.hi) || null;
-        if (ci.hub >= 0) x.hub_zone = get(r, ci.hub) || null;
-        if (!code) { noCode.push(x); continue; }
-        if (code.length !== 5) { bad++; continue; }
-        if (map.has(code)) { dup++; continue; }
-        map.set(code, x); used.add(code);
-      }
-    }
-    // jin gaon ka code khali hai unka unique code khud banta hai
-    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', done = new Set([...map.values()].map(x => key(x.name_en, x.district)));
-    for (const x of noCode) {
-      const k = key(x.name_en, x.district);
-      if (done.has(k)) { dup++; continue; }
-      let code = known.get(k);
-      if (!code) {
-        const n = x.name_en.toUpperCase().replace(/[^A-Z]/g, '') || 'GAON';
-        code = (n[0] + n.slice(1).replace(/[AEIOU]/g, '') + n.slice(1) + 'XXXX').slice(0, 5);
-        for (let i = 0; used.has(code) && i < 17576; i++) code = code.slice(0, 2) + L[Math.floor(i / 676)] + L[Math.floor(i / 26) % 26] + L[i % 26];
-        if (used.has(code)) { bad++; continue; }
-        made++;
-      }
-      x.olt_code = code; map.set(code, x); used.add(code); done.add(k);
-    }
-    if (!map.size) return say('❌ Excel me "Village Name" wala column nahi mila.\nColumns aise rakhein: Village Name, District, 5-Letter Code, Tehsil, PIN\n\nFile me ye headings mili: ' + (seen.join(' | ') || 'koi nahi'), 1);
-    if (made || dup || bad) { if (!confirm(`Excel check:\n${made} gaon ka code khali tha, naya code banaya jayega\n${dup} duplicate rows chhodi jayengi\n${bad} galat rows chhodi jayengi\n\nAage badhein?`)) return say('Cancel kiya. Kuch nahi badla.'); }
-    const have = new Map(state.villages.map(v => [v.olt_code, v])), cm = vilCountMap(), fresh = [], fix = [];
-    map.forEach(x => {
-      const v = have.get(x.olt_code);
-      if (!v) fresh.push({ ...x, overlap: false });
-      else if (replace ? (v.name_en !== x.name_en || (v.district || '') !== (x.district || '') || vilPin(v) !== (x.pin || '') || vilTeh(v) !== (x.tehsil || ''))
-        : ((!vilPin(v) && x.pin) || (!vilTeh(v) && x.tehsil) || (!v.district && x.district)))
-        fix.push(replace ? { ...x } : { olt_code: x.olt_code, name_en: v.name_en, district: v.district || x.district, pin: vilPin(v) || x.pin, tehsil: vilTeh(v) || x.tehsil });
-    });
-    const extra = [...have.keys()].filter(c => !map.has(c));
-    const drop = replace && !bad ? extra.filter(c => !(cm[c] > 0)) : [], keep = replace ? extra.filter(c => cm[c] > 0) : extra;
-    const norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const byName = new Map(); map.forEach(x => byName.set(norm(x.name_en) + '|' + norm(x.district), x.olt_code));
-    const extraText = () => keep.length ? `\n\n⚠️ ${keep.length} codes Excel me nahi hain${replace ? ', par unpar customers hain, isliye rakhe gaye' : ' (inhe chheda nahi gaya)'}:\n` + keep.map(c => { const v = have.get(c), alt = byName.get(norm(v.name_en) + '|' + norm(v.district)); return `${c} — ${v.name_en} (${v.district || '—'}) | customers: ${cm[c] || 0}` + (alt ? ` | Excel me isi naam ka code: ${alt}` : ''); }).join('\n') : '';
-    if (!fresh.length && !fix.length && !drop.length) return say('✅ Sab kuch pehle se Excel jaisa hai.' + extraText());
-    const msg = replace
-      ? `EXCEL SE POORA REFRESH\n\nExcel me villages: ${map.size}\nNaye jodne hain: ${fresh.length}\nNaam / District / PIN / Tehsil Excel jaisa hoga: ${fix.length}\nHataye jayenge (Excel me nahi, 0 customers): ${drop.length}\nRakhe jayenge (customers hain): ${keep.length}\n\nPehle purani list ka backup download hoga. Aage badhein?`
-      : `Excel me ${map.size} villages mile.\n\nNaye jodne hain: ${fresh.length}\nPIN/Tehsil bharne hain: ${fix.length}\nPehle se maujood: ${map.size - fresh.length}\n\nAage badhein?`;
-    if (!confirm(msg)) return say('Cancel kiya. Kuch nahi badla.');
-    if (replace) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(state.villages)], { type: 'application/json' }));
-      a.download = `villages_backup_${new Date().toLocaleDateString('en-CA')}.json`; a.click();
-    }
-    const put = async (rows, label, upsert) => {
-      for (let i = 0; i < rows.length; i += 400) {
-        say(`${label}... ${Math.min(i + 400, rows.length)} / ${rows.length}`);
-        const part = rows.slice(i, i + 400).map(x => ({ name_hi: (have.get(x.olt_code) || {}).name_hi || null, hub_zone: (have.get(x.olt_code) || {}).hub_zone || null, ...x, pin_tehsil: [x.pin, x.tehsil].filter(Boolean).join(' / ') || null }));
-        const { error } = upsert ? await supabaseClient.from('villages').upsert(part, { onConflict: 'olt_code' }) : await supabaseClient.from('villages').insert(part);
-        if (error) throw error;
-      }
+    say('Supabase village table aur permissions check ho rahi hain...');
+    const chk = await supabaseClient.from('villages').select('id,olt_code').limit(1);
+    if (chk.error) return say('❌ Supabase me villages table/permission ready nahi hai.\n\n1) Supabase → SQL Editor kholein.\n2) shanzone_fix.sql file ka SQL run karein.\n3) Page refresh karke Excel dobara import karein.\n\nSupabase error: ' + chk.error.message, true);
+    state.villages = await loadAllVillages({ strict: true });
+
+    const book = /\.csv$/i.test(file.name)
+      ? XLSX.read(await file.text(), { type: 'string', raw: true })
+      : XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const sheetNames = book.SheetNames || [];
+    const canonical = sheetNames.find(n => n.trim().toLowerCase() === 'all_villages_olt');
+    // The ShanZone master workbook repeats the same villages in district tabs.
+    // Use All_Villages_OLT once to avoid duplicate processing of those copies.
+    const sheetsToRead = canonical ? [canonical] : sheetNames;
+    const records = new Map();
+    const missingCodes = [];
+    const seenHeads = [];
+    let badRows = 0, duplicateRows = 0, sourceRows = 0;
+
+    const isVillageNameHeader = value => {
+      const h = clean(value).toLowerCase();
+      return (/village|gaon|gram|गांव|गाँव|ग्राम/.test(h) && !/code|hindi|हिन्दी|हिंदी|s\.?\s?no|count/.test(h)) ||
+        /^name\s*(\(\s*en(glish)?\s*\))?$/.test(h);
     };
-    await put(fresh, 'Naye villages jud rahe hain', false);
-    await put(fix, replace ? 'Villages Excel jaise update ho rahe hain' : 'PIN / Tehsil bhara ja raha hai', true);
+    const findHeaderRow = rows => rows.slice(0, 50).findIndex(row => row.some(cell => isVillageNameHeader(cell)));
+    for (const sheetName of sheetsToRead) {
+      const ws = book.Sheets[sheetName];
+      if (!ws) continue;
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      const headerIndex = findHeaderRow(rows);
+      if (headerIndex < 0) {
+        if (rows[0]) seenHeads.push(rows[0].map(clean).filter(Boolean).join(', '));
+        continue;
+      }
+      const headers = rows[headerIndex].map(clean);
+      const findCol = (regex, exclude) => headers.findIndex(h => regex.test(h) && !(exclude && exclude.test(h)));
+      const ci = {
+        name: headers.findIndex(isVillageNameHeader),
+        hi: findCol(/hindi|हिन्दी|हिंदी/i),
+        district: findCol(/district|^distt?\.?$|जिला|ज़िला/i),
+        tehsil: findCol(/tehsil|tahsil|तहसील/i, /^pin\s*[\/&]/i),
+        pin: findCol(/^pin(?:\s*(?:no\.?|number|code))?$/i),
+        pinTehsil: findCol(/pin.*teh|teh.*pin/i),
+        hub: findCol(/hub|zone/i),
+        code5: findCol(/5\s*[- ]?letter/i),
+        olt: findCol(/olt.*code|village.*code|^code$/i, /pin/i),
+        direction: findCol(/^direction$/i),
+        distance: findCol(/distance.*km|^distance$/i),
+        overlap: findCol(/overlap/i)
+      };
+      if (ci.name < 0) continue;
+      for (const row of rows.slice(headerIndex + 1)) {
+        const name = get(row, ci.name);
+        if (!name) continue;
+        sourceRows++;
+        const district = get(row, ci.district);
+        const pinTehsilRaw = get(row, ci.pinTehsil);
+        const rawCode = get(row, ci.code5) || get(row, ci.olt);
+        const code = normalizeCode(rawCode);
+        const pinFromCell = get(row, ci.pin);
+        const pinMatch = pinTehsilRaw.match(/\b\d{6}\b/);
+        const tehFromPin = pinTehsilRaw.replace(/^\s*\d{6}\s*\/?\s*/, '').replace(/\s*tehsil\s*$/i, '').trim();
+        const data = {
+          olt_code: code,
+          name_en: name,
+          district: district || null,
+          tehsil: get(row, ci.tehsil) || tehFromPin || null,
+          pin: pinFromCell || (pinMatch ? pinMatch[0] : null),
+          name_hi: get(row, ci.hi) || null,
+          hub_zone: get(row, ci.hub) || null
+        };
+        if (ci.direction >= 0) data.direction = get(row, ci.direction) || null;
+        if (ci.distance >= 0) data.distance_km = Number(get(row, ci.distance)) || null;
+        if (ci.overlap >= 0) data.overlap = /^(1|true|yes|y)$/i.test(get(row, ci.overlap));
+        if (!code) { missingCodes.push(data); continue; }
+        if (code.length !== 5) { badRows++; continue; }
+        if (records.has(code)) {
+          const old = records.get(code);
+          if (normKey(old.name_en, old.district) !== normKey(data.name_en, data.district)) badRows++;
+          else duplicateRows++;
+          continue;
+        }
+        records.set(code, data);
+      }
+    }
+
+    if (!records.size && !missingCodes.length) {
+      return say('❌ Excel me Village Name header nahi mila.\nExpected headings: Village Name, Distt/District, Tehsil, PIN, 5-Letter Code ya OLT Code.\n\nSheets me mile headings: ' + (seenHeads.join(' | ') || 'koi valid heading nahi'), true);
+    }
+    const existingByName = new Map(state.villages.map(v => [normKey(v.name_en, v.district), v.olt_code]));
+    const usedCodes = new Set([...state.villages.map(v => v.olt_code), ...records.keys()]);
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let generated = 0;
+    for (const data of missingCodes) {
+      const k = normKey(data.name_en, data.district);
+      let code = existingByName.get(k);
+      if (!code || !/^[A-Z]{5}$/.test(code) || records.has(code)) {
+        const lettersOnly = data.name_en.toUpperCase().replace(/[^A-Z]/g, '') || 'GAON';
+        const base = (lettersOnly[0] + lettersOnly.slice(1).replace(/[AEIOU]/g, '') + lettersOnly.slice(1)).padEnd(5, 'X').slice(0, 5);
+        code = base;
+        let n = 0;
+        while (usedCodes.has(code) && n < 17576) {
+          const a = Math.floor(n / 676), b = Math.floor(n / 26) % 26, c = n % 26;
+          code = base.slice(0, 2) + letters[a] + letters[b] + letters[c];
+          n++;
+        }
+        if (usedCodes.has(code)) { badRows++; continue; }
+        generated++;
+      }
+      data.olt_code = code;
+      records.set(code, data);
+      usedCodes.add(code);
+    }
+    if (!records.size) return say('❌ Koi valid village record nahi mila. Excel headings aur OLT code check karein.', true);
+
+    const have = new Map(state.villages.map(v => [v.olt_code, v]));
+    const customerCounts = vilCountMap();
+    const fresh = [], fix = [];
+    records.forEach(data => {
+      const old = have.get(data.olt_code);
+      if (!old) { fresh.push(data); return; }
+      const changed = replace
+        ? (old.name_en !== data.name_en || (old.district || '') !== (data.district || '') || vilPin(old) !== (data.pin || '') || vilTeh(old) !== (data.tehsil || ''))
+        : ((!vilPin(old) && data.pin) || (!vilTeh(old) && data.tehsil) || (!old.district && data.district) || (!old.name_hi && data.name_hi) || (!old.hub_zone && data.hub_zone));
+      if (changed) {
+        fix.push(replace ? data : {
+          ...data,
+          name_en: old.name_en || data.name_en,
+          district: old.district || data.district,
+          pin: vilPin(old) || data.pin,
+          tehsil: vilTeh(old) || data.tehsil,
+          name_hi: old.name_hi || data.name_hi,
+          hub_zone: old.hub_zone || data.hub_zone
+        });
+      }
+    });
+    const extra = [...have.keys()].filter(code => !records.has(code));
+    const drop = replace && !badRows ? extra.filter(code => !(customerCounts[code] > 0)) : [];
+    const keep = replace ? extra.filter(code => customerCounts[code] > 0) : extra;
+    if (generated || duplicateRows || badRows) {
+      if (!confirm(`Excel validation:\nValid unique villages: ${records.size.toLocaleString()}\nSource data rows: ${sourceRows.toLocaleString()}\nNew 5-letter codes generated: ${generated}\nDuplicate rows skipped: ${duplicateRows}\nInvalid/conflicting rows skipped: ${badRows}\n\nAage badhein?`)) return say('Cancel kiya. Database me koi change nahi hua.');
+    }
+    if (!fresh.length && !fix.length && !drop.length) {
+      return say(`✅ Excel data validate ho gaya.\nVillages: ${records.size.toLocaleString()}\nDatabase me koi change zaroori nahi tha.` + (keep.length ? `\nExtra villages retained: ${keep.length}` : ''));
+    }
+    const confirmMessage = replace
+      ? `EXCEL SE POORA REFRESH\n\nExcel me valid villages: ${records.size.toLocaleString()}\nNaye add: ${fresh.length}\nUpdate: ${fix.length}\nDelete (Excel me nahi, zero customers): ${drop.length}\nExtra but customers wale retained: ${keep.length}\n\nPurani list ka JSON backup download hoga. Continue karein?`
+      : `Excel me valid unique villages: ${records.size.toLocaleString()}\n\nNaye add: ${fresh.length}\nMissing PIN/Tehsil/metadata update: ${fix.length}\nAlready existing: ${records.size - fresh.length}\n\nContinue karein?`;
+    if (!confirm(confirmMessage)) return say('Cancel kiya. Database me koi change nahi hua.');
+
+    if (replace) {
+      const backup = document.createElement('a');
+      backup.href = URL.createObjectURL(new Blob([JSON.stringify(state.villages, null, 2)], { type: 'application/json' }));
+      backup.download = `villages_backup_${new Date().toLocaleDateString('en-CA')}.json`;
+      backup.click();
+      setTimeout(() => URL.revokeObjectURL(backup.href), 1500);
+    }
+    const rowsToUpsert = [...fresh, ...fix];
+    for (let i = 0; i < rowsToUpsert.length; i += 400) {
+      say(`Supabase me import ho raha hai... ${Math.min(i + 400, rowsToUpsert.length).toLocaleString()} / ${rowsToUpsert.length.toLocaleString()}`);
+      const batch = rowsToUpsert.slice(i, i + 400).map(data => {
+        const old = have.get(data.olt_code) || {};
+        return {
+          ...data,
+          name_hi: data.name_hi || old.name_hi || null,
+          hub_zone: data.hub_zone || old.hub_zone || null,
+          direction: data.direction || old.direction || null,
+          distance_km: data.distance_km ?? old.distance_km ?? null,
+          overlap: data.overlap ?? old.overlap ?? false,
+          last_serial: Number(old.last_serial || 0),
+          pin_tehsil: [data.pin || vilPin(old), data.tehsil || vilTeh(old)].filter(Boolean).join(' / ') || null
+        };
+      });
+      const { error } = await supabaseClient.from('villages').upsert(batch, { onConflict: 'olt_code' });
+      if (error) throw new Error('Import batch failed: ' + error.message);
+    }
     for (let i = 0; i < drop.length; i += 200) {
-      say(`Purane codes hat rahe hain... ${Math.min(i + 200, drop.length)} / ${drop.length}`);
+      say(`Excel me na hone wale purane codes remove ho rahe hain... ${Math.min(i + 200, drop.length)} / ${drop.length}`);
       const { error } = await supabaseClient.from('villages').delete().in('olt_code', drop.slice(i, i + 200));
-      if (error) throw error;
+      if (error) throw new Error('Old village cleanup failed: ' + error.message);
     }
     await refreshAllData();
-    say(`✅ ${replace ? 'Refresh' : 'Import'} poora ho gaya\nNaye jude: ${fresh.length}\nUpdate: ${fix.length}` + (replace ? `\nHataye gaye: ${drop.length}` : '') + `\nAb total villages: ${state.villages.length.toLocaleString()}` + (bad ? `\nSkip (galat code ya naam): ${bad}` : '') + extraText());
-  } catch (e) { say('❌ ' + (e.message || e) + (/pin|tehsil/i.test(e.message || '') ? '\nPehle shanzone_fix.sql chalayein.' : ''), 1); }
+    say(`✅ ${replace ? 'Full refresh' : 'Import'} complete.\nExcel valid unique villages: ${records.size.toLocaleString()}\nNaye add: ${fresh.length}\nUpdate: ${fix.length}\nDatabase total villages: ${state.villages.length.toLocaleString()}` +
+      (drop.length ? `\nRemoved old villages: ${drop.length}` : '') +
+      (keep.length ? `\nCustomers wale extra villages retained: ${keep.length}` : '') +
+      (generated ? `\nAuto-generated codes: ${generated}` : '') +
+      (duplicateRows ? `\nDuplicate rows skipped: ${duplicateRows}` : '') +
+      (badRows ? `\nInvalid/conflicting rows skipped: ${badRows}` : ''));
+  } catch (error) {
+    console.error('Village import failed:', error);
+    say('❌ Import failed: ' + (error?.message || error) + '\n\nCheck karein: villages table, olt_code unique index, authenticated INSERT/UPDATE policy, aur PIN/Tehsil columns. shanzone_fix.sql SQL Editor me run karna zaroori ho sakta hai.', true);
+  }
 }
 </script>
 

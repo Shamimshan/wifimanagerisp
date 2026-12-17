@@ -976,8 +976,8 @@ body{background-color:#eef3fa}
             <p class="text-xs text-slate-500 mt-0.5">Har gaon ka unique 5-letter code. PPPoE ID format: <b class="font-mono">SZ-PRTCK-001</b> (SZ - gaon code - serial)</p>
           </div>
           <button onclick="exportVillagesCsv()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">⬇️ Export CSV</button>
-          <label class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">📥 Import Excel<input type="file" accept=".xlsx,.xls,.csv" class="sr-only" onchange="vilImport(this)"></label>
-          <label class="px-3.5 py-2 rounded-xl bg-white border-2 border-red-500 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer">🔄 Excel se poora refresh<input type="file" accept=".xlsx,.xls,.csv" class="sr-only" onchange="vilImport(this, true)"></label>
+          <button type="button" onclick="document.getElementById('vilXl1').click()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">📥 Import Excel</button><input id="vilXl1" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this)">
+          <button type="button" onclick="document.getElementById('vilXl2').click()" class="px-3.5 py-2 rounded-xl bg-white border-2 border-red-500 text-red-600 hover:bg-red-50 text-xs font-bold">🔄 Excel se poora refresh</button><input id="vilXl2" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this, true)">
         </div>
         <div id="vilImportLog" class="hidden"></div>
         <div id="vilSetupWarn" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ Villages table nahi mili. Supabase SQL Editor me <b>supabase_villages_setup.sql</b> run karein, phir page refresh karein.</div>
@@ -5770,9 +5770,10 @@ function vilTeh(v) { if (v.tehsil) return v.tehsil; return String(v.pin_tehsil |
 async function vilImport(inp, replace) {
   const file = inp.files[0]; inp.value = '';
   if (!file) return;
-  const log = document.getElementById('vilImportLog');
-  const say = (t, bad) => { log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' + (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-blue-50 border-blue-200 text-blue-900'); log.textContent = t; };
-  if (!window.XLSX) return say('Excel library load nahi hui. Internet check karein.', 1);
+  let log = document.getElementById('vilImportLog');
+  const say = (t, bad) => { if (!log) { alert(t); return; } if (log.scrollIntoView) log.scrollIntoView({ block: 'nearest' }); log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' + (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-blue-50 border-blue-200 text-blue-900'); log.textContent = t; };
+  say('📄 File mili: ' + file.name + '\nPadh raha hoon...');
+  if (!window.XLSX) return say('Excel library load nahi hui. Internet check karein ya page refresh (Ctrl+F5) karein.', 1);
   if (!supabaseClient) return say('Pehle login karein.', 1);
   try {
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });

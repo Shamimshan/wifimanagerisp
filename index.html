@@ -692,7 +692,7 @@ body{background-color:#eef3fa}
             <p class="text-xs text-slate-500 mt-0.5">Configure logo, UPI QR code, signature, stamp & GSTIN, and generate printable/PDF GST receipts</p>
           </div>
           <div class="flex gap-2">
-            <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+            <button type="button" onclick="printCurrentInvoice()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
               🖨️ Print / Save PDF
             </button>
           </div>
@@ -865,7 +865,7 @@ body{background-color:#eef3fa}
             <button id="btnCancelInvoiceEdit" type="button" onclick="cancelInvoiceEdit()" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold cursor-pointer">
               Cancel Edit
             </button>
-            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
+            <button type="button" onclick="printCurrentInvoice()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
               🖨️ Print / Save PDF
             </button>
           </div>
@@ -2015,13 +2015,24 @@ function openModal(html, cls = '') {
   modals.push(m); return m;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && modals.length) modals[modals.length - 1].close(); });
-function confirmBox(msg, okText = 'Delete') {
+function confirmBox(msg, okText = 'Confirm') {
   return new Promise(res => {
-    const m = openModal(`<div class="mbd"><p style="margin:0 0 16px;font-size:15px">${msg}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn danger" id="cb_ok">${okText}</button></div></div>`);
+    const m = openModal(`<div class="mh"><h3>Are you sure?</h3></div><div class="mbd"><p style="margin:0 0 16px;font-size:15px">${msg}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-close>No</button><button class="btn danger" id="cb_ok">${okText}</button></div></div>`);
     m.box.style.maxWidth = '420px';
-    $('#cb_ok', m.box).onclick = () => { m.close(); res(true); };
-    m.el.addEventListener('mousedown', e => { if (e.target === m.el) res(false); });
-    $$('[data-close]', m.box).forEach(b => b.addEventListener('click', () => res(false)));
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('keydown', onEscape);
+      m.close();
+      res(value);
+    };
+    const onEscape = event => { if (event.key === 'Escape') { event.preventDefault(); finish(false); } };
+    $('#cb_ok', m.box).onclick = () => finish(true);
+    m.el.addEventListener('mousedown', e => { if (e.target === m.el) finish(false); });
+    $$('[data-close]', m.box).forEach(b => b.addEventListener('click', () => finish(false)));
+    document.addEventListener('keydown', onEscape);
+    $('#cb_ok', m.box).focus();
   });
 }
 
@@ -2112,7 +2123,7 @@ $('#loginForm').addEventListener('submit', async e => {
   btn.disabled = false;
 });
 async function logout() { await sb.auth.signOut(); location.reload(); }
-$('#btnLogout').onclick = logout;
+$('#btnLogout').onclick = async () => { toast('Logout ho raha hai...'); await logout(); };
 
 let idleT;
 function armIdle() {
@@ -2144,9 +2155,17 @@ function go(v) {
   if (v === 'customers') loadCustomers(true);
   if (v === 'settings') renderSettings();
 }
-$$('.nav a').forEach(a => a.onclick = () => { if (a.dataset.v === 'form') { newForm(); } go(a.dataset.v); });
-$$('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.go === 'newform') { newForm(); go('form'); } else go(b.dataset.go); });
-$('#burger').onclick = () => $('#sidebar').classList.toggle('open');
+const portalViewNames = { dashboard: 'Dashboard', form: 'New Application', customers: 'Customers', settings: 'Company Settings' };
+$$('.nav a').forEach(a => a.onclick = () => {
+  if (a.dataset.v === 'form') newForm();
+  go(a.dataset.v);
+  toast((portalViewNames[a.dataset.v] || 'Page') + ' open ho gaya');
+});
+$$('[data-go]').forEach(b => b.onclick = () => {
+  if (b.dataset.go === 'newform') { newForm(); go('form'); toast('New Application form open ho gaya'); }
+  else { go(b.dataset.go); toast((portalViewNames[b.dataset.go] || 'Page') + ' open ho gaya'); }
+});
+$('#burger').onclick = () => { $('#sidebar').classList.toggle('open'); toast('Menu toggle ho gaya'); };
 
 /* =====================================================================
    COMPANY SETTINGS (load + brand)
@@ -2240,11 +2259,13 @@ function renderDocs() {
   $$('#bt_photo [data-a]').forEach(b => b.onclick = () => formDocAct('photo', b.dataset.a));
   $$('#bt_aad [data-a]').forEach(b => b.onclick = () => formDocAct('aad', b.dataset.a));
 }
-function formDocAct(kind, act) {
+async function formDocAct(kind, act) {
   if (act === 'up') return $(kind === 'photo' ? '#in_photo' : '#in_aad').click();
   if (act === 'rm') {
+    const label = kind === 'photo' ? 'Customer photo' : 'Aadhaar document';
+    if (!await confirmBox(`${label} ko form se remove kar dein? Save karne ke baad ye change apply hoga.`, 'Confirm')) { toast('Remove cancelled'); return; }
     if (kind === 'photo') { F.photoBlob = null; F.photoUrl = null; F.photoRemoved = true; } else { F.aadBlob = null; F.aadUrl = null; F.aadType = null; F.aadRemoved = true; }
-    return renderDocs();
+    renderDocs(); toast(`${label} remove mark ho gaya. Permanent change ke liye Save dabayein.`); return;
   }
   const url = kind === 'photo' ? F.photoUrl : F.aadUrl;
   const type = kind === 'photo' ? 'image/jpeg' : F.aadType;
@@ -2253,7 +2274,7 @@ function formDocAct(kind, act) {
 }
 $('#in_photo').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const b = await shrink(f, 900); F.photoBlob = b; F.photoUrl = URL.createObjectURL(b); F.photoRemoved = false; renderDocs(); }
+  try { const b = await shrink(f, 900); F.photoBlob = b; F.photoUrl = URL.createObjectURL(b); F.photoRemoved = false; renderDocs(); toast('Customer photo select ho gayi. Save dabakar upload karein.'); }
   catch (err) { toast('Photo padhi nahi gayi. JPG ya PNG use karein.', 'err'); }
 };
 $('#in_aad').onchange = async e => {
@@ -2266,7 +2287,7 @@ $('#in_aad').onchange = async e => {
       const b = await shrink(f, 1800, 'image/jpeg', .88);
       F.aadBlob = b; F.aadType = 'image/jpeg'; F.aadExt = 'jpg'; F.aadUrl = URL.createObjectURL(b);
     }
-    F.aadRemoved = false; renderDocs();
+    F.aadRemoved = false; renderDocs(); toast('Aadhaar document select ho gaya. Save dabakar upload karein.');
   } catch (err) { toast('Aadhaar file padhi nahi gayi. JPG, PNG ya PDF use karein.', 'err'); }
 };
 
@@ -2312,9 +2333,9 @@ async function saveForm() {
   finally { busy(btn, false); }
 }
 $('#btnSave').onclick = saveForm;
-$('#btnReset').onclick = async () => { if (await confirmBox('Form reset kar dein? Bina save kiya data hat jayega.', 'Reset')) newForm(); };
+$('#btnReset').onclick = async () => { if (await confirmBox('Form reset kar dein? Bina save kiya data hat jayega.', 'Confirm')) { newForm(); toast('✅ Form reset ho gaya'); } else toast('Reset cancelled'); };
 function needAgree(rec) { if (!rec.agreed) { toast('Pehle declaration par tick karein!', 'err'); $('#f_agree').scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; } return true; }
-$('#btnPreview').onclick = () => { const r = collectForm(); if (validate(r) && needAgree(r)) previewDoc(r); };
+$('#btnPreview').onclick = () => { const r = collectForm(); if (validate(r) && needAgree(r)) { previewDoc(r); toast('✅ Form preview open ho gaya'); } };
 $('#btnPdf').onclick = () => { const r = collectForm(); if (validate(r) && needAgree(r)) pdfDoc(r, $('#btnPdf')); };
 
 /* =====================================================================
@@ -2416,6 +2437,7 @@ async function printDoc(r) {
   const root = $('#printRoot'); root.innerHTML = docHTML(r); await imagesReady(root);
   root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:210mm'; fitDocs(root); root.style.cssText = '';
   window.print();
+  toast('Print dialog open ho gaya');
 }
 window.addEventListener('afterprint', () => { $('#printRoot').innerHTML = ''; });
 async function pdfDoc(r, btn) {
@@ -2430,6 +2452,7 @@ async function pdfDoc(r, btn) {
       html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css'] }
     }).from(node).save();
+    toast('✅ PDF download ho gayi');
   } catch (e) { console.error(e); toast('PDF nahi bani: ' + (e.message || e), 'err'); }
   holder.remove(); busy(btn, false);
 }
@@ -2457,7 +2480,7 @@ $('#btnBlank').onclick = () => printDoc({ form_date: today(), status: '', agreed
 /* ---- single-file actions (view / download / print) ---- */
 function fileAct(item, fname, label, act) {
   if (!item || !item.url) return toast('File uplabdh nahi hai', 'err');
-  if (act === 'dl') return triggerDownload(item.url, fname);
+  if (act === 'dl') { triggerDownload(item.url, fname); toast(`${label} download shuru ho gaya`); return; }
   if (act === 'view') {
     const isPdf = (item.type || '').includes('pdf');
     const m = openModal(`<div class="mh"><h3>${esc(label)}</h3><div style="display:flex;gap:8px;align-items:center">
@@ -2466,18 +2489,19 @@ function fileAct(item, fname, label, act) {
       <button class="btn sm primary" id="vw_pr"><i class="fa-solid fa-print"></i> Print</button>
       <button class="xbtn" data-close>&times;</button></div></div>
       <div class="mbd viewer">${isPdf ? `<iframe src="${item.url}"></iframe>` : `<img src="${item.url}" alt="">`}</div>`, 'wide');
-    $('#vw_dl', m.box).onclick = () => triggerDownload(item.url, fname);
+    $('#vw_dl', m.box).onclick = () => { triggerDownload(item.url, fname); toast(`${label} download shuru ho gaya`); };
     $('#vw_pr', m.box).onclick = () => fileAct(item, fname, label, 'print');
+    toast(`${label} preview open ho gaya`);
     return;
   }
   if (act === 'print') {
     if ((item.type || '').includes('pdf')) {
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; fr.src = item.url;
-      fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.open(item.url, '_blank'); } setTimeout(() => fr.remove(), 60000); };
+      fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); toast(`${label} print dialog open ho gaya`); } catch (e) { window.open(item.url, '_blank'); toast(`${label} new tab me open ho gaya`); } setTimeout(() => fr.remove(), 60000); };
       document.body.appendChild(fr);
     } else {
       const root = $('#printRoot'); root.innerHTML = `<div class="img-print"><img src="${item.url}" alt=""></div>`;
-      imagesReady(root).then(() => window.print());
+      imagesReady(root).then(() => { window.print(); toast(`${label} print dialog open ho gaya`); });
     }
   }
 }
@@ -2495,7 +2519,7 @@ async function recFileAct(rec, kind, act) {
 let searchT;
 $('#c_search').oninput = () => { clearTimeout(searchT); searchT = setTimeout(() => loadCustomers(true), 350); };
 $('#c_conn').onchange = $('#c_status').onchange = () => loadCustomers(true);
-$('#btnMore').onclick = () => loadCustomers(false);
+$('#btnMore').onclick = async () => { await loadCustomers(false); toast('✅ More customer records load ho gaye'); };
 async function loadCustomers(reset) {
   if (reset) { state.page = 0; state.customers = []; $('#c_body').innerHTML = '<tr><td colspan="7" class="empty"><span class="spin"></span></td></tr>'; }
   let q = sb.from('service_forms').select('*', { count: 'exact' }).order('created_at', { ascending: false });
@@ -2530,22 +2554,35 @@ function renderCustomers() {
 $('#c_body').addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const rec = state.customers.find(c => c.id === el.closest('tr').dataset.id); if (!rec) return;
-  rowAct(rec, el.dataset.act, el);
+  await rowAct(rec, el.dataset.act, el);
 });
 async function rowAct(rec, act, btn) {
-  if (act === 'view') return viewCustomer(rec);
-  if (act === 'edit') { go('form'); await setForm(rec); return; }
-  if (act === 'print') { const r = await hydrate(rec); return printDoc(r); }
-  if (act === 'pdf') { const r = await hydrate(rec); return pdfDoc(r, btn); }
+  if (act === 'view') { viewCustomer(rec); toast('Customer details open ho gaye'); return; }
+  if (act === 'edit') { go('form'); await setForm(rec); toast('Customer application edit form open ho gaya'); return; }
+  if (act === 'print') { const r = await hydrate(rec); await printDoc(r); return; }
+  if (act === 'pdf') { const r = await hydrate(rec); await pdfDoc(r, btn); return; }
   if (act === 'del') {
-    if (!await confirmBox(`<b>${esc(rec.name)}</b> (${esc(rec.app_no)}) ka record, photo aur Aadhaar copy hamesha ke liye delete ho jayega.`)) return;
-    const paths = [rec.photo_path, rec.aadhaar_path].filter(Boolean);
-    if (paths.length) await sb.storage.from('customer-docs').remove(paths);
-    paths.forEach(p => dropCache('customer-docs', p));
-    const { error } = await sb.from('service_forms').delete().eq('id', rec.id);
-    if (error) return toast('Delete nahi hua: ' + error.message, 'err');
-    toast('Deleted'); state.customers = state.customers.filter(c => c.id !== rec.id); state.count--; renderCustomers();
-    $$('.ov').forEach(o => o.remove()); modals.length = 0;
+    if (!await confirmBox(`<b>${esc(rec.name)}</b> (${esc(rec.app_no)}) ka record, photo aur Aadhaar copy hamesha ke liye delete ho jayega.`, 'Confirm')) { toast('Delete cancelled'); return false; }
+    try {
+      const { data, error } = await sb.from('service_forms').delete().eq('id', rec.id).select('id');
+      if (error) return toast('Delete nahi hua: ' + error.message, 'err');
+      if (!data || !data.length) return toast('Delete nahi hua: record nahi mila ya DELETE permission/RLS policy block kar rahi hai.', 'err');
+      const paths = [rec.photo_path, rec.aadhaar_path].filter(Boolean);
+      let fileWarning = '';
+      if (paths.length) {
+        const storageResult = await sb.storage.from('customer-docs').remove(paths);
+        if (storageResult.error) fileWarning = ' Record delete ho gaya, lekin photo/Aadhaar storage cleanup fail hua: ' + storageResult.error.message;
+        paths.forEach(p => dropCache('customer-docs', p));
+      }
+      state.customers = state.customers.filter(c => c.id !== rec.id); state.count = Math.max(0, state.count - 1); renderCustomers();
+      $$('.ov').forEach(o => o.remove()); modals.length = 0;
+      toast(fileWarning ? '✅ Record deleted.' + fileWarning : '✅ Customer record aur documents delete ho gaye.', fileWarning ? 'err' : 'ok');
+      return true;
+    } catch (error) {
+      console.error('Service form delete failed:', error);
+      toast('Delete nahi hua: ' + (error?.message || error), 'err');
+      return false;
+    }
   }
 }
 async function viewCustomer(rec) {
@@ -2573,7 +2610,7 @@ async function viewCustomer(rec) {
   $$('[data-d]', m.box).forEach(b => b.onclick = () => { const [k, a] = b.dataset.d.split(':'); recFileAct(rec, k, a); });
   $('#vc_print', m.box).onclick = async () => printDoc(await hydrate(rec));
   $('#vc_pdf', m.box).onclick = async e => pdfDoc(await hydrate(rec), e.currentTarget);
-  $('#vc_edit', m.box).onclick = async () => { m.close(); go('form'); await setForm(rec); };
+  $('#vc_edit', m.box).onclick = async () => { m.close(); go('form'); await setForm(rec); toast('Customer application edit form open ho gaya'); };
   $('#vc_del', m.box).onclick = () => rowAct(rec, 'del');
   // thumbnails
   if (rec.photo_path) getFile('customer-docs', rec.photo_path).then(f => { const el = $('#vc_photo', m.box); if (el) el.innerHTML = f ? `<img src="${f.url}" alt="">` : 'Load failed'; });
@@ -2643,9 +2680,13 @@ async function uploadBrand(k, file) {
 }
 async function removeBrand(k) {
   const p = state.company[k + '_path']; if (!p) return;
-  await sb.storage.from('company-assets').remove([p]); dropCache('company-assets', p);
-  await sb.from('form_settings').upsert({ id: 1, [k + '_path']: null });
-  state.company[k + '_path'] = null; state.assets[k] = null; renderBrand(); applyBrand(); toast('Removed');
+  if (!await confirmBox(`${k} image permanently remove kar dein?`, 'Confirm')) { toast('Image remove cancelled'); return; }
+  const { error: storageError } = await sb.storage.from('company-assets').remove([p]);
+  if (storageError) return toast('Remove nahi hua: ' + storageError.message, 'err');
+  dropCache('company-assets', p);
+  const { error } = await sb.from('form_settings').upsert({ id: 1, [k + '_path']: null });
+  if (error) return toast('Settings update nahi hui: ' + error.message, 'err');
+  state.company[k + '_path'] = null; state.assets[k] = null; renderBrand(); applyBrand(); toast('✅ Image removed');
 }
 $('#btnSaveCo').onclick = async e => {
   const g = id => $('#' + id).value.trim(), btn = e.currentTarget; busy(btn, true);
@@ -2673,14 +2714,19 @@ function drawPlans() {
   });
   $$('#planRows [data-del]').forEach(b => b.onclick = async () => {
     const p = planDraft[+b.dataset.del];
-    if (p.id) { if (!await confirmBox(`Plan "${esc(p.name)}" delete karein? Purane customers par asar nahi padega.`)) return; await sb.from('form_plans').delete().eq('id', p.id); }
-    planDraft.splice(+b.dataset.del, 1); await refreshPlans(); drawPlans();
+    if (p.id) {
+      if (!await confirmBox(`Plan "${esc(p.name)}" delete karein? Purane customers par asar nahi padega.`, 'Confirm')) { toast('Plan delete cancelled'); return; }
+      const { data, error } = await sb.from('form_plans').delete().eq('id', p.id).select('id');
+      if (error) return toast('Plan delete nahi hua: ' + error.message, 'err');
+      if (!data || !data.length) return toast('Plan delete nahi hua: Supabase DELETE permission / RLS policy check karein.', 'err');
+    }
+    planDraft.splice(+b.dataset.del, 1); await refreshPlans(); drawPlans(); toast('✅ Plan removed');
   });
 }
 async function refreshPlans() {
   const { data } = await sb.from('form_plans').select('*').order('sort_order').order('id'); state.plans = data || []; fillPlanSelect();
 }
-$('#btnAddPlan').onclick = () => { planDraft.push({ name: '', speed: '', price: null, active: true }); drawPlans(); };
+$('#btnAddPlan').onclick = () => { planDraft.push({ name: '', speed: '', price: null, active: true }); drawPlans(); toast('New plan row added'); };
 $('#btnSavePlans').onclick = async e => {
   const btn = e.currentTarget; busy(btn, true);
   try {
@@ -2981,10 +3027,15 @@ boot();
         state.company[fieldKey] = reader.result;
         syncCompanySettingsUI();
         buildInvoiceFromInputs();
+        showToast("Image preview me add ho gayi. Permanent save ke liye Company Settings Save karein.");
       };
+      reader.onerror = () => showToast("Image read nahi ho payi. Dusri image try karein.");
       reader.readAsDataURL(file);
     }
-    function clearAsset(fieldKey, inputId, previewId) {
+    async function clearAsset(fieldKey, inputId, previewId) {
+      const labels = { logo_data: "Company logo", qr_code_data: "UPI QR code", signature_data: "Signature", stamp_data: "Company stamp" };
+      if (!state.company[fieldKey]) return showToast("Asset pehle se empty hai.");
+      if (!await appConfirm(`${labels[fieldKey] || "Asset"} remove kar dein? Company settings save karne ke baad change permanent ho jayega.`, { title: "Are you sure?", confirmText: "Confirm", danger: true })) { showToast("Remove cancelled."); return; }
       state.company[fieldKey] = "";
       const inp = document.getElementById(inputId);
       if (inp) inp.value = "";
@@ -2992,6 +3043,7 @@ boot();
       if (prev) { prev.src = ""; prev.classList.add("hidden"); }
       syncCompanySettingsUI();
       buildInvoiceFromInputs();
+      showToast(`${labels[fieldKey] || "Asset"} remove ho gaya. Settings Save karein.`);
     }
     function applyPreviewImage(previewId, dataUrl) {
       const el = document.getElementById(previewId);
@@ -3077,6 +3129,13 @@ boot();
         rate: Number(r.querySelector(".it-rate").value ?? 18)
       }));
     }
+    async function removeInvoiceItem(button) {
+      if (!button || !button.closest("[data-row]")) return;
+      if (!await appConfirm("Is invoice se ye item remove kar dein?", { title: "Are you sure?", confirmText: "Confirm", danger: true })) { showToast("Item remove cancelled."); return; }
+      button.closest("[data-row]").remove();
+      buildInvoiceFromInputs();
+      showToast("✅ Invoice item removed.");
+    }
     function addInvItem(it) {
       it = it || {};
       const defRate = String(it.rate ?? document.getElementById("invGstRate").value ?? 18);
@@ -3090,7 +3149,7 @@ boot();
         <input class="it-price md:col-span-2 px-3 py-2 border border-slate-300 rounded-xl" type="number" min="0" step="0.01" placeholder="Rate" value="${it.price ?? ""}" oninput="buildInvoiceFromInputs()">
         <select class="it-rate md:col-span-2 px-2 py-2 border border-slate-300 rounded-xl bg-white" onchange="buildInvoiceFromInputs()">${opts}</select>
         <div class="it-total md:col-span-2 text-right font-bold num">₹0.00</div>
-        <button type="button" class="md:col-span-1 text-red-600 font-bold cursor-pointer" title="Remove" onclick="this.closest('[data-row]').remove(); buildInvoiceFromInputs()">✕</button>`;
+        <button type="button" class="md:col-span-1 text-red-600 font-bold cursor-pointer" title="Remove" onclick="removeInvoiceItem(this)">✕</button>`;
       document.getElementById("invItemsBox").appendChild(d);
       buildInvoiceFromInputs();
     }
@@ -3163,6 +3222,10 @@ boot();
         : `<div class="flex justify-between"><span>CGST${rl}:</span><span>₹${half.toFixed(2)}</span></div><div class="flex justify-between"><span>SGST${rl}:</span><span>₹${half.toFixed(2)}</span></div>`;
       const show = (boxId, imgId, data) => { const img = document.getElementById(imgId); img.src = data || ""; document.getElementById(boxId || imgId).classList.toggle("hidden", !data); };
       show("printQrBox", "printQrImg", comp.qr_code_data); show("printSignImg", "printSignImg", comp.signature_data); show("printStampImg", "printStampImg", comp.stamp_data);
+    }
+    function printCurrentInvoice() {
+      window.print();
+      showToast("Print dialog se Print ya Save as PDF select karein.");
     }
     async function saveInvoiceToCloud() {
       const comp = state.company;
@@ -3456,7 +3519,7 @@ commit;
       btn.disabled = false;
       btn.textContent = "Sign In to Admin Portal";
       if (error) showLoginError(error.message);
-      else onLoggedIn(data.user);
+      else { onLoggedIn(data.user); showToast("✅ Login successful."); }
     });
     function onLoggedIn(user) {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -3870,6 +3933,12 @@ commit;
       set("text-emerald-600", "✅ Code available");
     }
     document.addEventListener("input", (e) => { if (e.target && e.target.id === "vilCode") e.target.dataset.touched = "1"; });
+    function vilLoadMore() {
+      const before = vilLimit;
+      vilLimit += 200;
+      renderVillages();
+      showToast(`Village list me ${Math.max(0, Math.min(200, state.villages.length - before))} aur records dikhaye gaye.`);
+    }
     function vilResetForm() {
       vilEditId = null; document.getElementById("vilForm").reset(); document.getElementById("vilCode").dataset.touched = "";
       document.getElementById("vilCode").disabled = false;
@@ -3906,10 +3975,12 @@ commit;
     async function vilDelete(id) {
       const v = state.villages.find(x => x.id === id); if (!v) return;
       const n = villageCustCount(v);
-      if (!confirm(`⚠️ WARNING\n\n${v.olt_code} — ${v.name_en} (${v.district || "—"}) delete hoga.\n` + (n ? `\nIs code ke ${n} customers hain. Customers delete nahi honge, par Villages list me ye gaon nahi dikhega.\n` : "") + `\nPPPoE ID ki purani history surakshit rehti hai: delete ke baad bhi koi purani ID dobara nahi milegi.\n\nPakka delete karein?`)) return;
-      const { error } = await supabaseClient.from("villages").delete().eq("id", id);
-      if (error) return showToast(error.message);
-      showToast("Village delete ho gaya."); await refreshAllData();
+      const ask = `⚠️ WARNING\n\n${v.olt_code} — ${v.name_en} (${v.district || "—"}) delete hoga.\n` + (n ? `\nIs code ke ${n} customers hain. Customers delete nahi honge, par Villages list me ye gaon nahi dikhega.\n` : "") + `\nPPPoE ID ki purani history surakshit rehti hai: delete ke baad bhi koi purani ID dobara nahi milegi.\n\nKya aap sure hain?`;
+      if (!await appConfirm(ask, { title: 'Are you sure?', confirmText: 'Confirm', danger: true })) { showToast('Village delete cancelled.'); return; }
+      const { data, error } = await supabaseClient.from("villages").delete().eq("id", id).select("id");
+      if (error) return showToast('Village delete nahi hua: ' + error.message);
+      if (!data || !data.length) return showToast('Village delete nahi hua: Supabase DELETE permission / RLS policy check karein.');
+      showToast("✅ Village delete ho gaya."); await refreshAllData();
     }
     function vilCopyNext(code) { const v = villageByCode(code); if (!v) return; const id = nextPppoeId(v); (navigator.clipboard ? navigator.clipboard.writeText(id) : Promise.reject()).then(() => showToast(`Copy ho gaya: ${id}`)).catch(() => showToast(id)); }
     function updateVillageDbStatus() {
@@ -3956,7 +4027,7 @@ commit;
           <button onclick="vilDelete('${v.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 font-medium cursor-pointer">🗑</button></td></tr>`).join("")
         : `<tr><td colspan="8" class="py-6 text-center text-slate-400">Koi village nahi mila.</td></tr>`;
       document.getElementById("vilMoreBox").innerHTML = list.length > vilLimit
-        ? `${shown.length} / ${list.length.toLocaleString()} dikh rahe hain &nbsp; <button onclick="vilLimit+=200;renderVillages()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Aur dikhayein (+200)</button>`
+        ? `${shown.length} / ${list.length.toLocaleString()} dikh rahe hain &nbsp; <button onclick="vilLoadMore()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Aur dikhayein (+200)</button>`
         : `${list.length.toLocaleString()} villages`;
     }
     function exportVillagesCsv() {
@@ -5162,7 +5233,7 @@ commit;
       if (!msgTemplate) return showToast("Please enter the SMS message!");
       if (!recipients.length) return showToast("Kam se kam 1 customer select karein ya manual number daalein!");
 
-      if (!confirm(`${recipients.length} number(s) par SMS bhejna hai. Confirm karein?`)) return;
+      if (!await appConfirm(`${recipients.length} number(s) par SMS bhejne wale hain. Kya aap sure hain?`, { title: 'Confirm SMS sending', confirmText: 'Confirm', danger: false })) { showToast('SMS sending cancelled.'); return; }
 
       const btn = document.getElementById("sendBulkSmsBtn");
       const progressEl = document.getElementById("smsLiveProgress");
@@ -5229,10 +5300,13 @@ commit;
       `).join("");
     }
 
-    function clearSmsLogs() {
+    async function clearSmsLogs() {
+      const logs = JSON.parse(localStorage.getItem("isp_sms_logs") || "[]");
+      if (!logs.length) return showToast("SMS logs pehle se empty hain.");
+      if (!await appConfirm(`${logs.length} SMS log entries permanently clear hongi. Kya aap sure hain?`, { title: "Are you sure?", confirmText: "Confirm", danger: true })) { showToast("SMS logs clear cancelled."); return; }
       localStorage.removeItem("isp_sms_logs");
       renderSmsLogs();
-      showToast("SMS logs cleared.");
+      showToast("✅ SMS logs cleared.");
     }
 
     // ================= REPORTS & CA GST EXCEL =================
@@ -5498,7 +5572,7 @@ commit;
         const tx = state.transactions.find(x => String(x.id) === String(id));
         if (tx) ask = `Ledger entry permanently delete karein?\n\n${tx.date || ""} · ${tx.category || "Entry"} · ₹${Number(tx.amount || 0).toFixed(2)}\n\nYe action permanent hai.`;
       }
-      if (!confirm(ask)) return;
+      if (!await appConfirm(ask, { title: 'Are you sure?', confirmText: 'Confirm', danger: true })) { showToast('Delete cancelled.'); return; }
       try {
         const before = await supabaseClient.from(table).select("id").eq("id", id).maybeSingle();
         if (before.error) return showToast("Record read/verify nahi hua: " + before.error.message);
@@ -5557,7 +5631,12 @@ const A = (() => {
   const sb = () => supabaseClient;
   const fail = e => { showToast('❌ ' + (e.message || e)); return false; };
   const save = async (t, row) => { const { error } = await sb().from(t).upsert(row); return error ? fail(error) : true; };
-  const del = async (t, id) => { const { error } = await sb().from(t).delete().eq('id', id); return error ? fail(error) : true; };
+  const del = async (t, id) => {
+    const { data, error } = await sb().from(t).delete().eq('id', id).select('id');
+    if (error) return fail(error);
+    if (!data || !data.length) return fail(new Error('Record delete nahi hua. Supabase DELETE privilege / RLS policy check karein.'));
+    return true;
+  };
   const agent = id => A.agents.find(a => a.id === id);
   const findCust = p => { const k = String(p || '').trim().toLowerCase(); return k ? state.customers.find(c => String(c.pppoe_username || '').trim().toLowerCase() === k) : null; };
   const isActive = c => !!c.expiry_date && c.expiry_date >= today();
@@ -5883,7 +5962,7 @@ const A = (() => {
     m.className = 'fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto';
     m.innerHTML = `<form class="panel w-full max-w-md space-y-3 max-h-full overflow-y-auto"><h3 class="font-bold text-lg">${title}</h3>${body}<p class="text-sm text-red-600 min-h-[1.2rem]" id="ag-err" role="alert"></p><div class="flex gap-2 justify-end"><button type="button" class="btn bg-slate-100" data-x>Cancel</button><button class="btn bg-blue-600 text-white">Save</button></div></form>`;
     m.querySelector('[data-x]').onclick = () => m.remove();
-    m.querySelector('form').onsubmit = async e => { e.preventDefault(); if (await onOk(Object.fromEntries(new FormData(e.target)), m) !== false) { m.remove(); await A.refresh(); } };
+    m.querySelector('form').onsubmit = async e => { e.preventDefault(); const ok = await onOk(Object.fromEntries(new FormData(e.target)), m); if (ok !== false) { m.remove(); await A.refresh(); showToast('✅ Agent module record saved.'); } };
     document.body.appendChild(m);
     return m;
   }
@@ -5936,7 +6015,11 @@ const A = (() => {
     if (!rows.length) return showToast('Post karne ko kuch nahi (ya is mahine ho chuka hai)');
     if (await save(T.l, rows)) { showToast(`✅ ${rows.length} agents ka commission post ho gaya`); A.refresh(); }
   };
-  const remove = async (t, id, msg) => { if (confirm(msg) && await del(t, id)) A.refresh(); };
+  const remove = async (t, id, msg) => {
+    if (!await appConfirm(msg, { title: 'Are you sure?', confirmText: 'Confirm', danger: true })) { showToast('Delete cancelled.'); return false; }
+    if (await del(t, id)) { await A.refresh(); showToast('✅ Record deleted successfully.'); return true; }
+    return false;
+  };
   A.delAgent = id => remove(T.a, id, 'Agent aur uske sab users aur ledger delete honge. Pakka?');
   A.delUser = id => remove(T.u, id, 'Is user ko agent se hata dein? (Customer delete nahi hoga)');
   A.delEntry = id => remove(T.l, id, 'Ye ledger entry delete karein?');
@@ -5953,11 +6036,11 @@ const A = (() => {
       const d = JSON.parse(await file.text()), pick = (r, ks) => r.map(x => Object.fromEntries(ks.filter(k => x[k] !== undefined).map(k => [k, x[k]])));
       const ag = d.agent_profiles || d.agents, us = d.agent_users || d.users, lg = d.agent_ledger || d.ledger;
       if (![ag, us, lg].every(Array.isArray)) throw 0;
-      if (!confirm(`Backup se ${ag.length} agents, ${us.length} users, ${lg.length} ledger entries restore (merge) honge. Aage badhein?`)) return;
+      if (!await appConfirm(`Backup se ${ag.length} agents, ${us.length} users, ${lg.length} ledger entries restore (merge) honge. Existing records update ho sakte hain. Kya aap sure hain?`, { title: 'Confirm backup restore', confirmText: 'Confirm', danger: false })) { showToast('Backup restore cancelled.'); return; }
       const sets = [[T.a, pick(ag, ['id', 'name', 'mobile', 'address', 'rate', 'photo'])], [T.u, pick(us, ['id', 'agent_id', 'customer_id', 'pppoe_id', 'name', 'mobile', 'address', 'tower_name', 'status'])], [T.l, pick(lg, ['id', 'agent_id', 'type', 'amount', 'note', 'entry_date'])]];
       for (const [t, rows] of sets) if (rows.length) { const { error } = await sb().from(t).upsert(rows); if (error) return fail(error); }
       await A.refresh(); showToast('✅ Backup restore ho gaya');
-    } catch (e) { showToast('❌ Ye sahi backup file nahi hai'); }
+    } catch (e) { showToast('❌ Backup restore fail: ' + (e?.message || 'Invalid backup file')); }
   };
   return A;
 })();
@@ -5990,7 +6073,7 @@ const BK = (() => {
       $('bk-last').className = 'text-sm font-semibold ' + (old ? 'text-amber-600' : 'text-emerald-600');
     },
     async backup() {
-      if (!supabaseClient) return say('Pehle login karein', false);
+      if (!supabaseClient) { say('Pehle login karein', false); showToast('❌ Backup nahi bana: admin login required.'); return false; }
       const out = {}, lines = [], skipped = [];
       for (const t of TABLES) {
         say('Backup ban raha hai... ' + t);
@@ -6010,7 +6093,7 @@ const BK = (() => {
       let d;
       try { d = JSON.parse(await file.text()); if (d.app !== 'shan-wifi-suite' || !d.tables) throw 0; } catch (e) { return say('❌ Ye is software ka full backup nahi hai', false); }
       const names = TABLES.filter(t => Array.isArray(d.tables[t]) && d.tables[t].length);
-      if (!confirm(`Backup (${d.date}) se ye restore (merge) hoga:\n${names.map(t => t + ': ' + d.tables[t].length).join(', ')}\n\nMojooda data delete nahi hoga, sirf same ID wali rows update hongi. Aage badhein?`)) return;
+      if (!await appConfirm(`Backup (${d.date}) se ye restore (merge) hoga:\n${names.map(t => t + ': ' + d.tables[t].length).join(', ')}\n\nMojooda data delete nahi hoga, sirf same ID wali rows update hongi. Kya aap sure hain?`, { title: 'Confirm full backup restore', confirmText: 'Confirm', danger: false })) { showToast('Backup restore cancelled.'); return; }
       const bad = [];
       for (const t of names) {
         const rows = d.tables[t];
@@ -6022,6 +6105,8 @@ const BK = (() => {
       }
       await refreshAllData();
       say(bad.length ? '⚠️ Kuch tables restore nahi hui:\n' + bad.join('\n') : '✅ Restore poora ho gaya', !bad.length);
+      if (bad.length) showToast('❌ Backup restore me kuch tables fail hui. Details Backup tab me dekhein.');
+      else showToast('✅ Full backup restore ho gaya.');
     }
   };
   return B;
@@ -6039,7 +6124,7 @@ async function vilImport(inp, replace) {
   if (!file) return;
   const log = document.getElementById('vilImportLog');
   const say = (message, bad = false) => {
-    if (!log) { alert(message); return; }
+    if (!log) { if (typeof showToast === 'function') showToast(message); else console.error(message); return; }
     log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' +
       (bad ? 'bg-red-50 border-red-200 text-red-800' : 'bg-blue-50 border-blue-200 text-blue-900');
     log.textContent = message;
@@ -6199,7 +6284,7 @@ async function vilImport(inp, replace) {
     // File selection itself authorizes a normal, non-destructive upsert. Only
     // the explicit full-refresh path asks for confirmation before deleting rows.
     if (replace) {
-      const ok = confirm(`FULL VILLAGE REFRESH\n\nExcel valid villages: ${records.length.toLocaleString()}\nNew: ${fresh.length.toLocaleString()}\nExisting/update: ${already.toLocaleString()}\nOld villages to delete: ${drop.length.toLocaleString()}\nCustomer-linked villages retained: ${keep.length.toLocaleString()}\n\nBackup download hoga. Kya aap continue karna chahte hain?`);
+      const ok = await appConfirm(`FULL VILLAGE REFRESH\n\nExcel valid villages: ${records.length.toLocaleString()}\nNew: ${fresh.length.toLocaleString()}\nExisting/update: ${already.toLocaleString()}\nOld villages to delete: ${drop.length.toLocaleString()}\nCustomer-linked villages retained: ${keep.length.toLocaleString()}\n\nBackup download hoga. Kya aap sure hain?`, { title: "Are you sure? Full village refresh", confirmText: "Confirm", danger: true });
       if (!ok) return say('Full refresh cancel hua. Database me koi change nahi kiya. Normal Import Excel button se safe upsert kar sakte hain.');
       const backup = document.createElement('a');
       const backupUrl = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' }));
@@ -6253,6 +6338,7 @@ async function vilImport(inp, replace) {
     window.__villagesLoadError = message;
     updateVillageDbStatus();
     say('❌ Village import/verification fail hua:\n' + message + '\n\nAbhi tak completed batches retry karne ke liye same Excel dobara import karein. Upsert repeat-safe hai.', true);
+    if (typeof showToast === 'function') showToast('❌ Village import fail: ' + message);
   } finally {
     importButtons.forEach(button => { button.disabled = false; button.classList.remove('opacity-50'); });
   }
@@ -6268,6 +6354,203 @@ async function pppoeUsedCheck(val, set) {
       set('text-red-600', '❌ Ye ID pehle use ho chuki hai (customer delete hone ke baad bhi dobara nahi milti)', 'bad');
   } catch (e) {}
 }
+</script>
+<style id="shan-action-ux-style">
+  #shanConfirmLayer{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,10,24,.62);backdrop-filter:blur(3px)}
+  #shanConfirmCard{width:min(100%,460px);background:#fff;border:1px solid #dbe5f3;border-radius:18px;box-shadow:0 24px 80px rgba(2,10,24,.35);padding:22px;color:#0f172a}
+  #shanConfirmTitle{font-size:17px;font-weight:800;margin:0 0 9px}
+  #shanConfirmMessage{font-size:13px;line-height:1.65;color:#475569;white-space:pre-wrap;overflow-wrap:anywhere;max-height:48vh;overflow:auto}
+  #shanConfirmActions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+  #shanConfirmNo,#shanConfirmYes{border:0;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:800;cursor:pointer}
+  #shanConfirmNo{background:#e2e8f0;color:#0f172a}
+  #shanConfirmYes{background:#0b5ed7;color:#fff}
+  #shanConfirmYes.danger{background:#dc2626}
+  #shanConfirmNo:focus-visible,#shanConfirmYes:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+  @media(max-width:480px){#shanConfirmCard{padding:18px}#shanConfirmActions button{flex:1}}
+</style>
+<script id="shan-action-ux">
+(function () {
+  'use strict';
+  let activeConfirm = null;
+  let toastVersion = 0;
+  let activeButtonContext = null;
+
+  // Track both app toast implementations so action wrappers never show duplicate notices.
+  const oldShowToast = window.showToast;
+  if (typeof oldShowToast === 'function') {
+    window.showToast = function (...args) { toastVersion++; return oldShowToast.apply(this, args); };
+  }
+  const oldToast = window.toast;
+  if (typeof oldToast === 'function') {
+    window.toast = function (...args) { toastVersion++; return oldToast.apply(this, args); };
+  }
+
+  window.appConfirm = function (message, options = {}) {
+    return new Promise(resolve => {
+      if (activeConfirm) activeConfirm(false);
+      const layer = document.createElement('div');
+      layer.id = 'shanConfirmLayer';
+      layer.setAttribute('role', 'presentation');
+      const card = document.createElement('section');
+      card.id = 'shanConfirmCard';
+      card.setAttribute('role', 'alertdialog');
+      card.setAttribute('aria-modal', 'true');
+      card.setAttribute('aria-labelledby', 'shanConfirmTitle');
+      card.setAttribute('aria-describedby', 'shanConfirmMessage');
+      const heading = document.createElement('h3');
+      heading.id = 'shanConfirmTitle';
+      heading.textContent = options.title || 'Are you sure?';
+      const msg = document.createElement('div');
+      msg.id = 'shanConfirmMessage';
+      msg.textContent = String(message ?? 'Please confirm this action.');
+      const actions = document.createElement('div');
+      actions.id = 'shanConfirmActions';
+      const no = document.createElement('button');
+      no.id = 'shanConfirmNo'; no.type = 'button'; no.textContent = options.noText || 'No';
+      const yes = document.createElement('button');
+      yes.id = 'shanConfirmYes'; yes.type = 'button'; yes.textContent = options.confirmText || 'Confirm';
+      if (options.danger) yes.classList.add('danger');
+      actions.append(no, yes); card.append(heading, msg, actions); layer.appendChild(card);
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKey);
+        layer.remove();
+        if (activeConfirm === finish) activeConfirm = null;
+        resolve(value);
+      };
+      const onKey = event => {
+        if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+        if (event.key === 'Enter' && document.activeElement === yes) { event.preventDefault(); finish(true); }
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          (document.activeElement === no ? yes : no).focus();
+        }
+      };
+      activeConfirm = finish;
+      no.addEventListener('click', () => finish(false));
+      yes.addEventListener('click', () => finish(true));
+      layer.addEventListener('mousedown', event => { if (event.target === layer) finish(false); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(layer);
+      no.focus();
+    });
+  };
+
+  // One button click creates one feedback context. A wrapped action completes its feedback
+  // only after its returned Promise settles; existing success/error toasts take precedence.
+  document.addEventListener('click', event => {
+    const button = event.target && event.target.closest ? event.target.closest('button,a,[role="button"]') : null;
+    if (!button || button.disabled || button.dataset.noActionToast === '1') return;
+    const raw = (button.innerText || button.getAttribute('aria-label') || button.title || 'Action').replace(/\s+/g, ' ').trim();
+    const label = raw.length > 54 ? raw.slice(0, 51) + '…' : (raw || 'Action');
+    const context = { button, label, handled: false, version: toastVersion };
+    activeButtonContext = context;
+    setTimeout(() => { if (activeButtonContext === context) activeButtonContext = null; }, 0);
+  }, true);
+
+  function wrapGlobalAction(name, label) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__shanActionWrapped) return;
+    const wrapped = function (...args) {
+      const context = activeButtonContext;
+      if (!context || context.handled) return original.apply(this, args);
+      context.handled = true;
+      const before = toastVersion;
+      const successMessage = `✅ ${label || context.label} — ho gaya.`;
+      const failMessage = error => `❌ ${label || context.label} — nahi hua: ${error?.message || error || 'Unknown error'}`;
+      const settle = result => {
+        if (toastVersion === before && result !== false && result !== null) window.showToast(successMessage);
+        return result;
+      };
+      try {
+        const result = original.apply(this, args);
+        if (result && typeof result.then === 'function') {
+          return result.then(settle).catch(error => {
+            console.error(`[ShanZone action: ${name}]`, error);
+            if (toastVersion === before) window.showToast(failMessage(error));
+            return undefined;
+          });
+        }
+        return settle(result);
+      } catch (error) {
+        console.error(`[ShanZone action: ${name}]`, error);
+        if (toastVersion === before) window.showToast(failMessage(error));
+        return undefined;
+      }
+    };
+    wrapped.__shanActionWrapped = true;
+    window[name] = wrapped;
+  }
+
+  const globalActions = {
+    switchTab: 'Tab open', toggleSidebar: 'Menu toggle', refreshAllData: 'Data refresh', downloadSupabaseSetupSql: 'SQL download',
+    clearAsset: 'Invoice asset remove', addInvItem: 'Invoice item add', removeInvoiceItem: 'Invoice item remove',
+    exportVillagesCsv: 'Village CSV export', vilResetForm: 'Village form reset', vilEdit: 'Village edit form open', vilLoadMore: 'Village list load',
+    resetDefaultSmsSettings: 'SMS default settings restore', saveSmsConfig: 'SMS settings save',
+    toggleAllSmsCustomers: 'SMS recipient selection update', clearSmsLogs: 'SMS log clear',
+    toggleAllReportChecks: 'Report selection update', setQuickDateRange: 'Report date range update',
+    closeRenewModal: 'Renew modal close', closeEditModal: 'Edit modal close', closeTransferModal: 'Transfer modal close',
+    openEditModal: 'Edit form open', openTransferModal: 'Transfer form open', openRenewModal: 'Renew form open',
+    resolveComplaint: 'Complaint resolve', sendSingleSmsToCustomer: 'SMS details prepare',
+    sendWhatsAppReminderById: 'WhatsApp reminder open', toggleSecret: 'Password visibility toggle',
+    copySecret: 'Password copy', loadInvoiceByIndex: 'Invoice edit form open',
+    cancelInvoiceEdit: 'Invoice edit cancelled', handleAssetUpload: 'Company asset upload',
+  };
+  Object.entries(globalActions).forEach(([name, label]) => wrapGlobalAction(name, label));
+
+  // Module-backed action buttons (agent and backup tabs).
+  function wrapObjectAction(objectRef, methodName, label) {
+    const obj = objectRef && typeof objectRef === 'object' ? objectRef : window[objectRef];
+    if (!obj || typeof obj[methodName] !== 'function' || obj[methodName].__shanActionWrapped) return;
+    const original = obj[methodName];
+    const wrapped = function (...args) {
+      const context = activeButtonContext;
+      if (!context || context.handled) return original.apply(this, args);
+      context.handled = true;
+      const before = toastVersion;
+      const settle = result => {
+        if (toastVersion === before && result !== false && result !== null) window.showToast(`✅ ${label || context.label} — ho gaya.`);
+        return result;
+      };
+      try {
+        const result = original.apply(this, args);
+        if (result && typeof result.then === 'function') return result.then(settle).catch(error => { console.error(error); if (toastVersion === before) window.showToast(`❌ ${label || context.label} — nahi hua: ${error?.message || error}`); });
+        return settle(result);
+      } catch (error) {
+        console.error(error); if (toastVersion === before) window.showToast(`❌ ${label || context.label} — nahi hua: ${error?.message || error}`); return undefined;
+      }
+    };
+    wrapped.__shanActionWrapped = true; obj[methodName] = wrapped;
+  }
+  const agentActions = (typeof A !== 'undefined') ? A : window.A;
+  const backupActions = (typeof BK !== 'undefined') ? BK : window.BK;
+  wrapObjectAction(agentActions, 'go', 'Agent tab open');
+  wrapObjectAction(agentActions, 'backup', 'Agent backup download');
+  wrapObjectAction(agentActions, 'report', 'Agent report open');
+  wrapObjectAction(agentActions, 'dl', 'Agent PDF download');
+  wrapObjectAction(agentActions, 'wa', 'Agent report WhatsApp share');
+  wrapObjectAction(agentActions, 'agentForm', 'Agent edit form open');
+  wrapObjectAction(agentActions, 'userForm', 'Agent user form open');
+  wrapObjectAction(agentActions, 'entryForm', 'Agent ledger form open');
+  wrapObjectAction(agentActions, 'post', 'Agent commission post');
+  wrapObjectAction(agentActions, 'postAll', 'All agent commissions post');
+  wrapObjectAction(agentActions, 'delAgent', 'Agent delete');
+  wrapObjectAction(agentActions, 'delUser', 'Agent user delete');
+  wrapObjectAction(agentActions, 'delEntry', 'Agent ledger delete');
+  wrapObjectAction(backupActions, 'backup', 'Full backup download');
+
+  // Catch synchronous handler exceptions from dynamically rendered buttons and surface them.
+  window.addEventListener('error', event => {
+    const message = event.error?.message || event.message || 'Unexpected application error';
+    if (activeButtonContext && toastVersion === activeButtonContext.version) window.showToast('❌ Action error: ' + message);
+  });
+  window.addEventListener('unhandledrejection', event => {
+    const message = event.reason?.message || event.reason || 'Unexpected async error';
+    if (activeButtonContext && toastVersion === activeButtonContext.version) window.showToast('❌ Action error: ' + message);
+  });
+})();
 </script>
 </body>
 </html>

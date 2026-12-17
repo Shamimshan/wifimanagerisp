@@ -59,8 +59,6 @@ header.lg\:hidden{background:#06172e!important}
 body{background-color:#eef3fa}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
@@ -74,6 +72,7 @@ body{background-color:#eef3fa}
 .pole{width:100%;max-width:34px;border-radius:999px 999px 6px 6px;transform-origin:bottom;animation:grow .9s cubic-bezier(.3,1.3,.5,1) both}@keyframes grow{from{transform:scaleY(0)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
   <!-- ================= LOGIN SCREEN ================= -->
@@ -236,8 +235,6 @@ body{background-color:#eef3fa}
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Customers by Plan</h3><div class="relative h-64"><canvas id="chPlan"></canvas></div></div>
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Sales vs Purchase vs Expense (last 6 months)</h3><div class="relative h-64"><canvas id="chMonthly"></canvas></div></div>
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Customers by Tower</h3><div class="relative h-64"><canvas id="chTower"></canvas></div></div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Complaints Status (Baki vs Solved)</h3><div class="relative h-64"><canvas id="chComplaints"></canvas></div></div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-3">Devices by Type</h3><div class="relative h-64"><canvas id="chDevices"></canvas></div></div>
         </div>
         <!-- ================= DASHBOARD: COMPLAINTS & FAULTS SUMMARY + LIVE LIST ================= -->
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
@@ -526,8 +523,6 @@ body{background-color:#eef3fa}
             <div id="pnlNetGst" class="text-[11px] text-blue-700 font-semibold mt-1">Net GST Liability: ₹0</div>
           </div>
         </div>
-        <div class="max-w-xl bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"><h3 class="font-bold text-sm text-slate-900 mb-1">Sales ka paisa kahan gaya?</h3><p class="text-[11px] text-slate-500 mb-2">Purchase + Other Expenses + Net Profit (selected date range)</p><div class="relative h-64"><canvas id="chAccSplit"></canvas></div></div>
-        
         <!-- Manual Entry Form for Sales / Purchase / Operating Expense -->
         <form id="txForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
           <div class="text-xs font-bold text-slate-800">+ Add Manual Sales / Purchase / Expense Entry</div>
@@ -981,7 +976,9 @@ body{background-color:#eef3fa}
             <p class="text-xs text-slate-500 mt-0.5">Har gaon ka unique 5-letter code. PPPoE ID format: <b class="font-mono">SZ-PRTCK-001</b> (SZ - gaon code - serial)</p>
           </div>
           <button onclick="exportVillagesCsv()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">⬇️ Export CSV</button>
+          <label class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">📥 Import Excel<input type="file" accept=".xlsx,.xls,.csv" class="sr-only" onchange="vilImport(this)"></label>
         </div>
+        <div id="vilImportLog" class="hidden"></div>
         <div id="vilSetupWarn" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ Villages table nahi mili. Supabase SQL Editor me <b>supabase_villages_setup.sql</b> run karein, phir page refresh karein.</div>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">Total Villages</div><div id="vilKpiTotal" class="text-2xl font-black text-slate-900 mt-1 num">0</div></div>
@@ -1002,7 +999,8 @@ body{background-color:#eef3fa}
             <div><label class="block font-semibold text-slate-600 mb-1">District</label><input id="vilDistrict" list="vilDistList" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Maharajganj"><datalist id="vilDistList"><option value="Maharajganj"><option value="Kushinagar"><option value="Gorakhpur"></datalist></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Direction</label><input id="vilDir" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="North / NE"></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Distance (km)</label><input id="vilDist" type="number" step="0.1" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="2.5"></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">PIN / Tehsil</label><input id="vilPin" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="273164 / Nautanwa Tehsil"></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">PIN</label><input id="vilPin" inputmode="numeric" maxlength="6" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="273164"></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Tehsil</label><input id="vilTehsil" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Nautanwa"></div>
             <div class="flex items-end"><label class="flex items-center gap-2 font-semibold text-slate-700 pb-2 cursor-pointer"><input id="vilOverlap" type="checkbox"> Dono Hub ka overlap</label></div>
           </div>
           <div class="flex justify-end"><button type="submit" id="vilSaveBtn" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Save Village</button></div>
@@ -1014,7 +1012,7 @@ body{background-color:#eef3fa}
             <select id="vilHubFilter" onchange="vilLimit=100;renderVillages()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"><option value="">Saare Hub</option></select>
           </div>
           <div class="overflow-x-auto"><table class="w-full text-xs text-left">
-            <thead><tr class="bg-slate-50 text-slate-600 uppercase text-[11px]"><th class="py-2.5 px-3">Code</th><th class="py-2.5 px-3">Village</th><th class="py-2.5 px-3">District / Hub</th><th class="py-2.5 px-3">PIN / Tehsil</th><th class="py-2.5 px-3">Customers</th><th class="py-2.5 px-3">Next PPPoE ID</th><th class="py-2.5 px-3">Action</th></tr></thead>
+            <thead><tr class="bg-slate-50 text-slate-600 uppercase text-[11px]"><th class="py-2.5 px-3">Code</th><th class="py-2.5 px-3">Village</th><th class="py-2.5 px-3">District / Hub</th><th class="py-2.5 px-3">PIN</th><th class="py-2.5 px-3">Tehsil</th><th class="py-2.5 px-3">Customers</th><th class="py-2.5 px-3">Next PPPoE ID</th><th class="py-2.5 px-3">Action</th></tr></thead>
             <tbody id="vilBody" class="divide-y divide-slate-100"></tbody></table></div>
           <div id="vilMoreBox" class="text-center text-xs text-slate-500 pt-1"></div>
         </div>
@@ -1728,8 +1726,6 @@ body.embedded #loginScreen{min-height:60vh}
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"><\/script>
 </head>
 <body class="embedded">
 
@@ -2724,17 +2720,6 @@ const _nf = newForm; newForm = function () { _nf(); fillPick(); };
 
 boot();
 <\/script>
-<script>(function(){
-if(!window.flatpickr)return;
-var D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
-function init(el){
-if(el.dataset.fp)return;el.dataset.fp='1';el.placeholder='DD/MM/YYYY';
-var busy=false,fp=flatpickr(el,{dateFormat:'Y-m-d',altInput:true,altFormat:'d/m/Y',allowInput:true,disableMobile:true,locale:{firstDayOfWeek:1}});
-Object.defineProperty(el,'value',{configurable:true,get:function(){return D.get.call(el)},set:function(v){D.set.call(el,v);if(busy)return;busy=true;try{fp.setDate(v||null,false,'Y-m-d')}finally{busy=false}}});
-}
-function scan(){document.querySelectorAll('input[type=date]:not([data-fp])').forEach(init)}
-scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,30)}).observe(document.documentElement,{childList:true,subtree:true});
-})();<\/script>
 </body>
 </html>
 </script>
@@ -2889,10 +2874,6 @@ scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,3
       state.customers.forEach(c => { const d = daysUntil(c.expiry_date); if (d < 0) ex++; else if (d <= 3) soon++; else ok++; });
       const donut = (id, labels, data, colors) => mk(id, { type: "doughnut", data: { labels, datasets: [{ data, backgroundColor: colors || pal, borderWidth: 2 }] }, options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "right", labels: { boxWidth: 10, font: { size: 11 } } } } } });
       donut("chStatus", ["Active", "Expiring ≤3d", "Expired"], [ok, soon, ex], ["#10b981", "#f59e0b", "#ef4444"]);
-      const _cp = state.complaints || [], _op = _cp.filter(c => (c.status || "Open").toLowerCase() !== "resolved").length;
-      donut("chComplaints", ["Baki (Open)", "Solved"], [_op, _cp.length - _op], ["#f59e0b", "#10b981"]);
-      const _dv = cnt(state.devices || [], x => x.device_type);
-      donut("chDevices", _dv.map(x => x[0]), _dv.map(x => x[1]));
       let pl = cnt(state.customers, c => c.plan_name); if (pl.length > 6) pl = [...pl.slice(0, 6), ["Other", pl.slice(6).reduce((s, x) => s + x[1], 0)]];
       donut("chPlan", pl.map(x => x[0]), pl.map(x => x[1]));
       const mons = []; const d0 = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); mons.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
@@ -3695,7 +3676,7 @@ scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,3
     function vilEdit(id) {
       const v = state.villages.find(x => x.id === id); if (!v) return;
       vilEditId = id; const S = (i, val) => document.getElementById(i).value = val ?? "";
-      S("vilNameEn", v.name_en); S("vilNameHi", v.name_hi); S("vilCode", v.olt_code); S("vilHub", v.hub_zone); S("vilDistrict", v.district); S("vilDir", v.direction); S("vilDist", v.distance_km); S("vilPin", v.pin_tehsil);
+      S("vilNameEn", v.name_en); S("vilNameHi", v.name_hi); S("vilCode", v.olt_code); S("vilHub", v.hub_zone); S("vilDistrict", v.district); S("vilDir", v.direction); S("vilDist", v.distance_km); S("vilPin", vilPin(v)); S("vilTehsil", vilTeh(v));
       document.getElementById("vilOverlap").checked = !!v.overlap;
       const used = Number(v.last_serial || 0) > 0 || villageCustCount(v) > 0;
       document.getElementById("vilCode").disabled = used;
@@ -3710,12 +3691,12 @@ scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,3
       if (!/^[A-Z]{5}$/.test(code)) return showToast("OLT code exactly 5 letters (A–Z) ka hona chahiye.");
       if (state.villages.some(v => v.olt_code === code && v.id !== vilEditId)) return showToast(`❌ Code ${code} pehle se use me hai.`);
       const g = (i) => document.getElementById(i).value.trim();
-      const payload = { name_en: g("vilNameEn"), name_hi: g("vilNameHi") || null, hub_zone: g("vilHub") || null, district: g("vilDistrict") || null, direction: g("vilDir") || null, pin_tehsil: g("vilPin") || null,
+      const payload = { name_en: g("vilNameEn"), name_hi: g("vilNameHi") || null, hub_zone: g("vilHub") || null, district: g("vilDistrict") || null, direction: g("vilDir") || null, pin: g("vilPin") || null, tehsil: g("vilTehsil") || null, pin_tehsil: [g("vilPin"), g("vilTehsil")].filter(Boolean).join(" / ") || null,
         distance_km: g("vilDist") === "" ? null : Number(g("vilDist")), overlap: document.getElementById("vilOverlap").checked };
       let res;
       if (vilEditId) { if (!document.getElementById("vilCode").disabled) payload.olt_code = code; res = await supabaseClient.from("villages").update(payload).eq("id", vilEditId); }
       else res = await supabaseClient.from("villages").insert([{ ...payload, olt_code: code }]);
-      if (res.error) return showToast(res.error.message.includes("pin_tehsil") ? "Pehle supabase_villages_v2_update.sql run karein (pin_tehsil column)." : res.error.message);
+      if (res.error) return showToast(/pin|tehsil/i.test(res.error.message) ? "Pehle villages_pin_tehsil_update.sql run karein (PIN aur Tehsil columns)." : res.error.message);
       showToast(vilEditId ? "Village update ho gaya." : `Village ${code} save ho gaya.`);
       vilResetForm(); await refreshAllData();
     });
@@ -3737,7 +3718,7 @@ scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,3
       fill("vilDistFilter", dists, "Saare District"); fill("vilHubFilter", hubs, "Saare Hub");
       const df = document.getElementById("vilDistFilter").value, hf = document.getElementById("vilHubFilter").value;
       const q = document.getElementById("vilSearch").value.trim().toLowerCase();
-      const list = state.villages.filter(v => (!df || v.district === df) && (!hf || v.hub_zone === hf) && (!q || [v.olt_code, v.name_en, v.name_hi, v.district, v.pin_tehsil].join(" ").toLowerCase().includes(q)));
+      const list = state.villages.filter(v => (!df || v.district === df) && (!hf || v.hub_zone === hf) && (!q || [v.olt_code, v.name_en, v.name_hi, v.district, v.pin_tehsil, v.pin, v.tehsil].join(" ").toLowerCase().includes(q)));
       const cm = vilCountMap(); const tot = Object.values(cm).reduce((a, b) => a + b, 0);
       document.getElementById("vilKpiTotal").textContent = state.villages.length.toLocaleString();
       document.getElementById("vilKpiDist").textContent = dists.length;
@@ -3749,19 +3730,20 @@ scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,3
         <td class="py-2.5 px-3"><span class="font-mono font-bold tracking-widest text-blue-700">${esc(v.olt_code)}</span></td>
         <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${esc(v.name_en)}${v.overlap ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">Overlap</span>' : ""}</div><div class="text-slate-500">${esc(v.name_hi || "")}</div></td>
         <td class="py-2.5 px-3"><div>${esc(v.district || "—")}</div><div class="text-slate-500">${esc(v.hub_zone || "")}</div></td>
-        <td class="py-2.5 px-3 text-slate-600">${esc(v.pin_tehsil || "—")}</td>
+        <td class="py-2.5 px-3 text-slate-600 num">${esc(vilPin(v) || "—")}</td>
+        <td class="py-2.5 px-3 text-slate-600">${esc(vilTeh(v) || "—")}</td>
         <td class="py-2.5 px-3 font-bold num">${cm[v.olt_code] || 0}</td>
         <td class="py-2.5 px-3"><button onclick="vilCopyNext('${v.olt_code}')" title="Copy" class="font-mono text-emerald-700 hover:underline cursor-pointer">${esc(nextPppoeId(v))}</button></td>
         <td class="py-2.5 px-3 whitespace-nowrap"><button onclick="vilEdit('${v.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer">Edit</button>
           <button onclick="vilDelete('${v.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 font-medium cursor-pointer">🗑</button></td></tr>`).join("")
-        : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Koi village nahi mila.</td></tr>`;
+        : `<tr><td colspan="8" class="py-6 text-center text-slate-400">Koi village nahi mila.</td></tr>`;
       document.getElementById("vilMoreBox").innerHTML = list.length > vilLimit
         ? `${shown.length} / ${list.length.toLocaleString()} dikh rahe hain &nbsp; <button onclick="vilLimit+=200;renderVillages()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Aur dikhayein (+200)</button>`
         : `${list.length.toLocaleString()} villages`;
     }
     function exportVillagesCsv() {
       const cm = vilCountMap();
-      const rows = [["Code","Village","गांव","District","PIN / Tehsil","Hub","Customers","Next PPPoE ID"]].concat(state.villages.map(v => [v.olt_code, v.name_en, v.name_hi || "", v.district || "", v.pin_tehsil || "", v.hub_zone || "", cm[v.olt_code] || 0, nextPppoeId(v)]));
+      const rows = [["Code","Village","गांव","District","PIN","Tehsil","Hub","Customers","Next PPPoE ID"]].concat(state.villages.map(v => [v.olt_code, v.name_en, v.name_hi || "", v.district || "", vilPin(v), vilTeh(v), v.hub_zone || "", cm[v.olt_code] || 0, nextPppoeId(v)]));
       const csv = "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "shan-zone-villages.csv"; a.click();
     }
@@ -4056,9 +4038,6 @@ scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,3
       });
       const grossProfit = round2(salesTotal - purchaseTotal);
       const netProfit = round2(salesTotal - purchaseTotal - otherExpTotal);
-      try { const el = document.getElementById("chAccSplit"); if (el && window.Chart) { window.__ch = window.__ch || {}; if (window.__ch.chAccSplit) window.__ch.chAccSplit.destroy();
-        const parts = [["Purchase (Recharge)", purchaseTotal, "#0b5ed7"], ["Other Expenses", otherExpTotal, "#f59e0b"], ["Net Profit", Math.max(0, netProfit), "#10b981"]];
-        window.__ch.chAccSplit = new Chart(el, { type: "doughnut", data: { labels: parts.map(x => x[0]), datasets: [{ data: parts.map(x => round2(x[1])), backgroundColor: parts.map(x => x[2]), borderWidth: 2 }] }, options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom", labels: { boxWidth: 10 } } } } }); } } catch (e) { console.error(e); }
       const totalInputGst = round2(purchaseGst + otherExpGst);
       const netGst = round2(salesGst - totalInputGst);
       document.getElementById("pnlSales").textContent = `₹${round2(salesTotal).toLocaleString()}`;
@@ -5782,16 +5761,58 @@ const _sw3 = switchTab;
 switchTab = function (t) { _sw3(t); if (t === 'backup') BK.info(); };
 </script>
 
-<script>(function(){
-if(!window.flatpickr)return;
-var D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
-function init(el){
-if(el.dataset.fp)return;el.dataset.fp='1';el.placeholder='DD/MM/YYYY';
-var busy=false,fp=flatpickr(el,{dateFormat:'Y-m-d',altInput:true,altFormat:'d/m/Y',allowInput:true,disableMobile:true,locale:{firstDayOfWeek:1}});
-Object.defineProperty(el,'value',{configurable:true,get:function(){return D.get.call(el)},set:function(v){D.set.call(el,v);if(busy)return;busy=true;try{fp.setDate(v||null,false,'Y-m-d')}finally{busy=false}}});
+<script>
+function vilPin(v) { if (v.pin) return v.pin; const m = String(v.pin_tehsil || '').match(/^\s*(\d{6})\b/); return m ? m[1] : ''; }
+function vilTeh(v) { if (v.tehsil) return v.tehsil; return String(v.pin_tehsil || '').replace(/^\s*\d{6}\s*\/?\s*/, '').replace(/\s*tehsil\s*$/i, '').trim(); }
+async function vilImport(inp) {
+  const file = inp.files[0]; inp.value = '';
+  if (!file) return;
+  const log = document.getElementById('vilImportLog');
+  const say = (t, bad) => { log.className = 'block p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' + (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-blue-50 border-blue-200 text-blue-900'); log.textContent = t; };
+  if (!window.XLSX) return say('Excel library load nahi hui. Internet check karein.', 1);
+  if (!supabaseClient) return say('Pehle login karein.', 1);
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const map = new Map(); let bad = 0;
+    for (const ws of Object.values(wb.Sheets)) {
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      const h = rows.findIndex(r => r.some(c => /^\s*5-?letter\s*code\s*$/i.test(String(c))));
+      if (h < 0) continue;
+      const col = re => rows[h].findIndex(c => re.test(String(c)));
+      const ci = { name: col(/village/i), dist: col(/dist/i), teh: col(/tehsil/i), pin: col(/^pin/i), code: col(/^\s*5-?letter/i) };
+      for (const r of rows.slice(h + 1)) {
+        const code = String(r[ci.code] || '').trim().toUpperCase(), name = String(r[ci.name] || '').trim();
+        if (!code && !name) continue;
+        if (!/^[A-Z]{5}$/.test(code) || !name) { bad++; continue; }
+        if (!map.has(code)) map.set(code, { olt_code: code, name_en: name, district: String(r[ci.dist] || '').trim() || null, tehsil: String(r[ci.teh] || '').trim() || null, pin: String(r[ci.pin] || '').trim() || null });
+      }
+    }
+    if (!map.size) return say('Is file me "5-Letter Code" wali village list nahi mili.', 1);
+    const have = new Map(state.villages.map(v => [v.olt_code, v])), fresh = [], fix = [];
+    map.forEach(x => {
+      const v = have.get(x.olt_code);
+      if (!v) fresh.push({ ...x, overlap: false });
+      else if ((!vilPin(v) && x.pin) || (!vilTeh(v) && x.tehsil) || (!v.district && x.district))
+        fix.push({ olt_code: x.olt_code, name_en: v.name_en, district: v.district || x.district, pin: vilPin(v) || x.pin, tehsil: vilTeh(v) || x.tehsil });
+    });
+    const extra = [...have.keys()].filter(c => !map.has(c));
+    if (!confirm(`Excel me ${map.size} villages mile.\n\nNaye jodne hain: ${fresh.length}\nPIN/Tehsil bharne hain: ${fix.length}\nPehle se maujood: ${map.size - fresh.length}\n\nAage badhein?`)) return say('Import cancel kiya.');
+    const put = async (rows, label, upsert) => {
+      for (let i = 0; i < rows.length; i += 400) {
+        say(`${label}... ${Math.min(i + 400, rows.length)} / ${rows.length}`);
+        const part = rows.slice(i, i + 400).map(x => ({ ...x, pin_tehsil: [x.pin, x.tehsil].filter(Boolean).join(' / ') || null }));
+        const { error } = upsert ? await supabaseClient.from('villages').upsert(part, { onConflict: 'olt_code' }) : await supabaseClient.from('villages').insert(part);
+        if (error) throw error;
+      }
+    };
+    await put(fresh, 'Naye villages jud rahe hain', false);
+    await put(fix, 'PIN / Tehsil bhara ja raha hai', true);
+    await refreshAllData();
+    say(`✅ Import poora ho gaya\nNaye jude: ${fresh.length}\nPIN/Tehsil update: ${fix.length}\nAb total villages: ${state.villages.length.toLocaleString()}` + (bad ? `\nSkip (galat code ya naam): ${bad}` : '') +
+      (extra.length ? `\n⚠️ Software me ${extra.length} codes aise hain jo Excel me nahi hain (jaise ${extra.slice(0, 5).join(', ')}). Inhe chheda nahi gaya.` : ''));
+  } catch (e) { say('❌ ' + (e.message || e) + (/pin|tehsil/i.test(e.message || '') ? '\nPehle villages_pin_tehsil_update.sql chalayein.' : ''), 1); }
 }
-function scan(){document.querySelectorAll('input[type=date]:not([data-fp])').forEach(init)}
-scan();var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,30)}).observe(document.documentElement,{childList:true,subtree:true});
-})();</script>
+</script>
+
 </body>
 </html>

@@ -3977,6 +3977,8 @@ commit;
         const globeToggle = document.getElementById("networkGlobeView");
         mapDefaultBtn?.addEventListener("click", () => {
           if (activeBase !== defaultTiles) { shanNetworkMap.removeLayer(activeBase); activeBase = defaultTiles; defaultTiles.addTo(shanNetworkMap); }
+          // Default OpenStreetMap already contains place labels; never overlay Esri labels here.
+          if (shanNetworkMap.hasLayer(labelTiles)) shanNetworkMap.removeLayer(labelTiles);
           mapDefaultBtn.querySelector("span").classList.add("border-blue-600"); mapSatelliteBtn.querySelector("span").classList.remove("border-blue-600");
         });
         mapSatelliteBtn?.addEventListener("click", () => {
@@ -3985,10 +3987,14 @@ commit;
           if (mapLabelsToggle?.checked && !shanNetworkMap.hasLayer(labelTiles)) labelTiles.addTo(shanNetworkMap);
         });
         mapLabelsToggle?.addEventListener("change", () => {
-          if (mapLabelsToggle.checked) labelTiles.addTo(shanNetworkMap); else shanNetworkMap.removeLayer(labelTiles);
+          // Labels overlay is only used with satellite imagery. Default map has native labels.
+          if (activeBase === satelliteTiles && mapLabelsToggle.checked) labelTiles.addTo(shanNetworkMap);
+          else if (shanNetworkMap.hasLayer(labelTiles)) shanNetworkMap.removeLayer(labelTiles);
         });
         globeToggle?.addEventListener("change", () => {
-          if (globeToggle.checked) shanNetworkMap.setView([20,0],2); else shanNetworkMap.setView([26.976,83.57],12);
+          if (globeToggle.checked) shanNetworkMap.setView([20,0],2);
+          else if (withGps.length) shanNetworkMap.fitBounds(withGps.map(x => x.point), { padding:[35,35], maxZoom:13 });
+          else shanNetworkMap.setView([26.976,83.57],12);
         });
         shanNetworkLayers = L.layerGroup().addTo(shanNetworkMap);
       }

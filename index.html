@@ -371,7 +371,16 @@ body{background-color:#eef3fa}
         </div>
         <div class="space-y-5">
           <div class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div id="networkMap" class="w-full" style="height:650px;min-height:480px;background:#eaf0f6"></div>
+            <div id="networkMap" class="w-full relative" style="height:650px;min-height:480px;background:#eaf0f6"></div>
+            <div class="absolute z-[1000] top-4 right-4 bg-white/95 backdrop-blur rounded-xl border border-slate-200 shadow-lg p-3 text-xs" style="min-width:180px">
+              <div class="font-bold text-slate-800 mb-2">Map type</div>
+              <div class="flex gap-3 mb-3">
+                <button type="button" id="networkMapDefault" class="flex flex-col items-center gap-1 text-slate-600"><span class="w-14 h-10 rounded-lg border-2 border-blue-600 overflow-hidden"><img alt="Default map" src="https://a.tile.openstreetmap.org/12/2200/1430.png" class="w-full h-full object-cover"></span>Default</button>
+                <button type="button" id="networkMapSatellite" class="flex flex-col items-center gap-1 text-slate-600"><span class="w-14 h-10 rounded-lg border-2 border-slate-300 overflow-hidden"><img alt="Satellite map" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/12/1430/2200" class="w-full h-full object-cover"></span>Satellite</button>
+              </div>
+              <label class="flex items-center gap-2 mb-2"><input type="checkbox" id="networkGlobeView" class="accent-teal-600"> Globe view <span title="Zooms out to a global overview">ⓘ</span></label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="networkMapLabels" checked class="accent-teal-600"> Labels</label>
+            </div>
           </div>
           <div class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
             <div class="flex items-center justify-between gap-2 mb-3">
@@ -3952,10 +3961,35 @@ commit;
       }
       if (!shanNetworkMap) {
         shanNetworkMap = L.map(mapEl, { scrollWheelZoom: true });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        const defaultTiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-        }).addTo(shanNetworkMap);
+        });
+        const satelliteTiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19, attribution: 'Tiles &copy; Esri'
+        });
+        const labelTiles = L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:'Labels &copy; Esri'});
+        defaultTiles.addTo(shanNetworkMap);
+        let activeBase = defaultTiles;
+        const mapDefaultBtn = document.getElementById("networkMapDefault");
+        const mapSatelliteBtn = document.getElementById("networkMapSatellite");
+        const mapLabelsToggle = document.getElementById("networkMapLabels");
+        const globeToggle = document.getElementById("networkGlobeView");
+        mapDefaultBtn?.addEventListener("click", () => {
+          if (activeBase !== defaultTiles) { shanNetworkMap.removeLayer(activeBase); activeBase = defaultTiles; defaultTiles.addTo(shanNetworkMap); }
+          mapDefaultBtn.querySelector("span").classList.add("border-blue-600"); mapSatelliteBtn.querySelector("span").classList.remove("border-blue-600");
+        });
+        mapSatelliteBtn?.addEventListener("click", () => {
+          if (activeBase !== satelliteTiles) { shanNetworkMap.removeLayer(activeBase); activeBase = satelliteTiles; satelliteTiles.addTo(shanNetworkMap); }
+          mapSatelliteBtn.querySelector("span").classList.add("border-blue-600"); mapDefaultBtn.querySelector("span").classList.remove("border-blue-600");
+          if (mapLabelsToggle?.checked && !shanNetworkMap.hasLayer(labelTiles)) labelTiles.addTo(shanNetworkMap);
+        });
+        mapLabelsToggle?.addEventListener("change", () => {
+          if (mapLabelsToggle.checked) labelTiles.addTo(shanNetworkMap); else shanNetworkMap.removeLayer(labelTiles);
+        });
+        globeToggle?.addEventListener("change", () => {
+          if (globeToggle.checked) shanNetworkMap.setView([20,0],2); else shanNetworkMap.setView([26.976,83.57],12);
+        });
         shanNetworkLayers = L.layerGroup().addTo(shanNetworkMap);
       }
       shanNetworkLayers.clearLayers();

@@ -1067,53 +1067,31 @@ body{background-color:#eef3fa}
           </button>
         </div>
 
-        <!-- 1. SMS Gateway API Configuration (Collapsible, Pre-filled with SHAZON SMSAlert) -->
+        <!-- 1. SMS Gateway Configuration (Credentials stay in Supabase Edge Function Secrets) -->
         <details class="bg-white rounded-2xl border border-slate-200/80 shadow-sm">
           <summary class="px-5 py-4 cursor-pointer font-bold text-sm text-slate-900 flex items-center justify-between">
-            <span>⚙️ 1. SMS Gateway API Configuration (Pre-Configured: SMSAlert / SHAZON)</span>
-            <span class="text-[11px] font-medium text-emerald-600">Ready • Click to edit</span>
+            <span>⚙️ 1. SMS Gateway Settings — Secure Supabase Relay</span>
+            <span class="text-[11px] font-medium text-emerald-700">API key server-side only</span>
           </summary>
-          <div class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">SMS API URL</label>
-                <input id="smsEndpoint" type="text" placeholder="https://www.smsalert.co.in/api/push.json" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">API Key</label>
-                <input id="smsApiKey" type="text" placeholder="API Key" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-              </div>
+          <div class="px-5 pb-5 pt-3 border-t border-slate-100 space-y-3">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <b>Secure connection enabled:</b> this page sends SMS requests to the authenticated Supabase Edge Function. The SMSAlert API key, endpoint and gateway parameters are not stored in this HTML or browser localStorage.
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sender ID (Header)</label>
-                <input id="smsSenderId" type="text" placeholder="SHAZON" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs uppercase" />
+                <input id="smsSenderId" type="text" maxlength="11" placeholder="SHAZON" value="SHAZON" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs uppercase" />
               </div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Active DLT Template ID</label>
                 <input id="smsTemplateId" type="text" placeholder="1677100000000388231" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
               </div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">HTTP Method</label>
-                <select id="smsMethod" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
-                  <option value="GET" selected>HTTP GET (Query Params - SMSAlert)</option>
-                  <option value="POST_JSON">HTTP POST (JSON Body)</option>
-                  <option value="POST_FORM">HTTP POST (Form Data)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Parameter Keys Map</label>
-                <input id="smsQueryKeys" type="text" placeholder="mobileKey=mobileno,msgKey=text,keyParam=apikey,tplParam=dltTemplateId" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
-              </div>
-              <div class="flex items-end">
-                <button type="button" onclick="saveSmsConfig()" class="w-full px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
-                  💾 Save SMS Gateway Settings
-                </button>
-              </div>
-            </div>
-            <div class="pt-1">
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Google Apps Script Web App URL (Optional CORS Proxy / Backup)</label>
-              <input id="smsGasRelayUrl" type="text" placeholder="https://script.google.com/macros/s/..../exec (Optional - agar browser CORS block kare)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-[11px] text-slate-500">Gateway: SMSAlert · HTTPS · POST · API key managed in Supabase Edge Function Secrets.</p>
+              <button type="button" onclick="saveSmsConfig()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                💾 Save SMS Preferences
+              </button>
             </div>
           </div>
         </details>
@@ -2097,7 +2075,17 @@ resetF();
    AUTH
    ===================================================================== */
 const toEmail = id => { id = id.trim().toLowerCase(); return id.includes('@') ? id : `${id}@${CONFIG.LOGIN_DOMAIN}`; };
-async function isAdmin(uid) { return !!uid; }
+async function isAdmin(uid) {
+  if (!uid || !sb) return false;
+  const { data, error } = await sb.from('portal_admins')
+    .select('user_id')
+    .eq('user_id', uid)
+    .eq('is_active', true)
+    .eq('role', 'admin')
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
 async function boot() {
   if (!sb) { showLogin(); return; }
   try {
@@ -2779,17 +2767,12 @@ boot();
 </script>
   <script>
     const DEFAULT_SUPABASE_URL = "https://zobrjfquplgqiegrtnof.supabase.co";
-    const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvYnJqZnF1cGxncWllZ3J0bm9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MTkwNDIsImV4cCI6MjExMTE5NTA0Mn0.7tSegwPfpB9P8TGeNsVhb9l46J_b__B0gLiWdZXy830";
+    const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bJR_m1TpIC9ZI-3cMM5p6A_BSbTnl-C";
 
     // ================= SHAN ZONE DEFAULT SMSALERT + DLT CREDENTIALS =================
     const DEFAULT_SMS_CONFIG = {
-      endpoint: "https://www.smsalert.co.in/api/push.json",
-      apiKey: "667fb5eaf2b61",
       senderId: "SHAZON",
-      templateId: "1677100000000388231",
-      method: "GET",
-      queryKeys: "mobileKey=mobileno,msgKey=text,keyParam=apikey,tplParam=dltTemplateId",
-      gasRelayUrl: ""
+      templateId: "1677100000000388231"
     };
 
     const DLT_TEMPLATES = {
@@ -3351,8 +3334,8 @@ boot();
     }
     const SHANZONE_SETUP_SQL = `-- ShanZone deep fix: village import + Sales/Purchase delete + saved invoice update
 -- Run once in Supabase Dashboard -> SQL Editor -> New query as project owner.
--- The policies below grant authenticated users access. Restrict them to an admin
--- role/email if this Supabase project has other untrusted authenticated users.
+-- Access stays restricted to active users in public.portal_admins.
+-- Do not replace these policies with USING (true).
 
 begin;
 create extension if not exists pgcrypto;
@@ -3422,7 +3405,7 @@ begin
   end if;
 end $$;
 
-create unique index if not exists villages_olt_code_unique_idx on public.villages (olt_code);
+create unique index if not exists villages_olt_code_unique on public.villages (olt_code);
 create index if not exists villages_district_name_idx on public.villages (district, name_en);
 
 grant usage on schema public to authenticated;
@@ -3431,7 +3414,9 @@ grant select, insert, update, delete on public.villages to authenticated;
 alter table public.villages enable row level security;
 drop policy if exists shanzone_villages_authenticated_all on public.villages;
 create policy shanzone_villages_authenticated_all on public.villages
-  as permissive for all to authenticated using (true) with check (true);
+  as permissive for all to authenticated
+  using (exists (select 1 from public.portal_admins pa where pa.user_id = (select auth.uid()) and pa.is_active = true and pa.role = 'admin'))
+  with check (exists (select 1 from public.portal_admins pa where pa.user_id = (select auth.uid()) and pa.is_active = true and pa.role = 'admin'));
 
 -- Grant DELETE on the actual table used by the Sales/Purchase/Expense screen.
 do $$
@@ -3439,7 +3424,7 @@ begin
   if to_regclass('public.transactions') is not null then
     execute 'grant select, delete on table public.transactions to authenticated';
     execute 'drop policy if exists shanzone_transactions_authenticated_delete on public.transactions';
-    execute 'create policy shanzone_transactions_authenticated_delete on public.transactions as permissive for delete to authenticated using (true)';
+    execute 'create policy shanzone_transactions_authenticated_delete on public.transactions as permissive for delete to authenticated using (exists (select 1 from public.portal_admins pa where pa.user_id = (select auth.uid()) and pa.is_active = true and pa.role = ''admin''))';
   else
     raise notice 'public.transactions was not found; Sales/Purchase ledger table name may differ.';
   end if;
@@ -3451,7 +3436,7 @@ begin
   if to_regclass('public.invoices') is not null then
     execute 'grant select, insert, update on table public.invoices to authenticated';
     execute 'drop policy if exists shanzone_invoices_authenticated_update on public.invoices';
-    execute 'create policy shanzone_invoices_authenticated_update on public.invoices as permissive for update to authenticated using (true) with check (true)';
+    execute 'create policy shanzone_invoices_authenticated_update on public.invoices as permissive for update to authenticated using (exists (select 1 from public.portal_admins pa where pa.user_id = (select auth.uid()) and pa.is_active = true and pa.role = ''admin'')) with check (exists (select 1 from public.portal_admins pa where pa.user_id = (select auth.uid()) and pa.is_active = true and pa.role = ''admin''))';
   else
     raise notice 'public.invoices was not found.';
   end if;
@@ -3477,20 +3462,36 @@ commit;
 
     // ================= SUPABASE INIT & AUTH =================
     function getSupabaseCredentials() {
-      const savedUrl = localStorage.getItem("isp_supa_url");
-      const savedKey = localStorage.getItem("isp_supa_key");
+      // This portal is pinned to the Shan Zone project. Discard any legacy browser-stored key
+      // so a service-role/secret key can never be selected from localStorage.
+      try {
+        localStorage.removeItem("isp_supa_url");
+        localStorage.removeItem("isp_supa_key");
+      } catch (_) {}
       return {
-        url: (savedUrl && !savedUrl.includes("YOUR_PROJECT_ID")) ? savedUrl : DEFAULT_SUPABASE_URL,
-        key: (savedKey && !savedKey.includes("YOUR_SUPABASE_ANON_PUBLIC_KEY")) ? savedKey : DEFAULT_SUPABASE_ANON_KEY
+        url: DEFAULT_SUPABASE_URL,
+        key: DEFAULT_SUPABASE_PUBLISHABLE_KEY
       };
     }
     function initSupabase() {
       const { url, key } = getSupabaseCredentials();
-      if (!url || url.includes("YOUR_PROJECT_ID") || !key || key.includes("YOUR_SUPABASE_ANON_PUBLIC_KEY")) {
+      if (!url || url.includes("YOUR_PROJECT_ID") || !key) {
         showLoginError("Connection error");
         return;
       }
       supabaseClient = window.supabase.createClient(url, key);
+    }
+    async function isPortalAdmin(userId) {
+      if (!userId || !supabaseClient) return false;
+      const { data, error } = await supabaseClient
+        .from("portal_admins")
+        .select("user_id")
+        .eq("user_id", userId)
+        .eq("is_active", true)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (error) throw error;
+      return !!data;
     }
     async function checkSession() {
       const localComp = localStorage.getItem("isp_company_settings");
@@ -3502,8 +3503,20 @@ commit;
       buildInvoiceFromInputs();
       initSupabase();
       if (!supabaseClient) return;
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) onLoggedIn(session.user);
+      try {
+        const { data: { session }, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
+        if (!session) return;
+        if (await isPortalAdmin(session.user.id)) {
+          onLoggedIn(session.user);
+        } else {
+          await supabaseClient.auth.signOut();
+          showLoginError("This account is not authorized for the admin portal.");
+        }
+      } catch (error) {
+        console.error("Session verification failed:", error);
+        showLoginError("Session verification failed. Please sign in again.");
+      }
     }
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -3515,11 +3528,22 @@ commit;
       btn.disabled = true;
       btn.textContent = "Signing in...";
       hideLoginError();
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      btn.disabled = false;
-      btn.textContent = "Sign In to Admin Portal";
-      if (error) showLoginError(error.message);
-      else { onLoggedIn(data.user); showToast("✅ Login successful."); }
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (!(await isPortalAdmin(data.user.id))) {
+          await supabaseClient.auth.signOut();
+          throw new Error("This account is not authorized for the admin portal.");
+        }
+        document.getElementById("loginPassword").value = "";
+        onLoggedIn(data.user);
+        showToast("✅ Login successful.");
+      } catch (error) {
+        showLoginError(error.message || "Login failed.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In to Admin Portal";
+      }
     });
     function onLoggedIn(user) {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -4880,50 +4904,49 @@ commit;
 
     // ================= BULK & MANUAL SMS (SHAZON / SMSALERT DLT READY) =================
     function getSmsConfig() {
+      let stored = {};
       try {
         const raw = localStorage.getItem("isp_sms_cfg");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.endpoint) {
-            return { ...DEFAULT_SMS_CONFIG, ...parsed };
-          }
-        }
+        if (raw) stored = JSON.parse(raw) || {};
       } catch (_) {}
-      return { ...DEFAULT_SMS_CONFIG };
+
+      // Migrate old browser-side settings: keep only non-secret SMS preferences.
+      const safeConfig = {
+        senderId: String(stored.senderId || DEFAULT_SMS_CONFIG.senderId).trim().toUpperCase().slice(0, 11),
+        templateId: String(stored.templateId || DEFAULT_SMS_CONFIG.templateId).trim()
+      };
+      try { localStorage.setItem("isp_sms_cfg", JSON.stringify(safeConfig)); } catch (_) {}
+      return safeConfig;
+    }
+
+    // Purge any API key left by the older browser-side SMS configuration immediately.
+    try { getSmsConfig(); } catch (_) {
+      try { localStorage.removeItem("isp_sms_cfg"); } catch (_) {}
     }
 
     function saveSmsConfig() {
-      const cfg = {
-        endpoint: document.getElementById("smsEndpoint").value.trim() || DEFAULT_SMS_CONFIG.endpoint,
-        apiKey: document.getElementById("smsApiKey").value.trim() || DEFAULT_SMS_CONFIG.apiKey,
-        senderId: document.getElementById("smsSenderId").value.trim() || DEFAULT_SMS_CONFIG.senderId,
-        templateId: document.getElementById("smsTemplateId").value.trim(),
-        method: document.getElementById("smsMethod").value || "GET",
-        queryKeys: document.getElementById("smsQueryKeys").value.trim() || DEFAULT_SMS_CONFIG.queryKeys,
-        gasRelayUrl: document.getElementById("smsGasRelayUrl").value.trim()
-      };
+      const senderId = (document.getElementById("smsSenderId").value || DEFAULT_SMS_CONFIG.senderId).trim().toUpperCase();
+      const templateId = (document.getElementById("smsTemplateId").value || "").trim();
+      if (!/^[A-Z0-9]{1,11}$/.test(senderId)) return showToast("Sender ID 1–11 letters/numbers ka hona chahiye.");
+      if (templateId && !/^[A-Za-z0-9_-]{1,64}$/.test(templateId)) return showToast("DLT Template ID format valid nahi hai.");
+      const cfg = { senderId, templateId };
       localStorage.setItem("isp_sms_cfg", JSON.stringify(cfg));
       document.getElementById("smsActiveTplDisplay").value = cfg.templateId;
-      showToast("SMS Gateway settings saved!");
+      showToast("SMS preferences saved. API key Supabase server par secure hai.");
     }
 
     function resetDefaultSmsSettings() {
       localStorage.setItem("isp_sms_cfg", JSON.stringify(DEFAULT_SMS_CONFIG));
       loadSmsConfigToUI();
       applySmsTemplatePreset();
-      showToast("Default SHAZON SMSAlert settings restored!");
+      showToast("Default sender/template preferences restored. Server key unchanged.");
     }
 
     function loadSmsConfigToUI() {
       const cfg = getSmsConfig();
-      document.getElementById("smsEndpoint").value = cfg.endpoint || "";
-      document.getElementById("smsApiKey").value = cfg.apiKey || "";
-      document.getElementById("smsSenderId").value = cfg.senderId || "";
-      document.getElementById("smsTemplateId").value = cfg.templateId || "";
-      document.getElementById("smsMethod").value = cfg.method || "GET";
-      document.getElementById("smsQueryKeys").value = cfg.queryKeys || "";
-      document.getElementById("smsGasRelayUrl").value = cfg.gasRelayUrl || "";
-      document.getElementById("smsActiveTplDisplay").value = cfg.templateId || "";
+      document.getElementById("smsSenderId").value = cfg.senderId || DEFAULT_SMS_CONFIG.senderId;
+      document.getElementById("smsTemplateId").value = cfg.templateId || DEFAULT_SMS_CONFIG.templateId;
+      document.getElementById("smsActiveTplDisplay").value = cfg.templateId || DEFAULT_SMS_CONFIG.templateId;
     }
 
     function initDefaultSmsDates() {
@@ -5160,67 +5183,32 @@ commit;
     }
 
     async function dispatchSingleSmsRequest(cfg, keys, recipient, finalMessage, dltTplId) {
-      const fullMobile = recipient.mobile.length === 10 ? "91" + recipient.mobile : recipient.mobile;
+      if (!supabaseClient) return { ok: false, mode: "Supabase client unavailable" };
+      const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+      if (sessionError || !session?.access_token) return { ok: false, mode: "Admin session expired; login again" };
 
-      // 1. Optional Google Apps Script Relay (100% CORS-free if configured)
-      if (cfg.gasRelayUrl) {
+      const { data, error } = await supabaseClient.functions.invoke("sms-dispatch", {
+        body: {
+          mobile: recipient.mobile,
+          message: finalMessage,
+          senderId: cfg.senderId || DEFAULT_SMS_CONFIG.senderId,
+          dltTemplateId: dltTplId || cfg.templateId || ""
+        },
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+
+      if (error) {
+        let detail = error.message || "Edge Function request failed";
         try {
-          const res = await fetch(cfg.gasRelayUrl, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({
-              action: "sendManualSms",
-              mobile: recipient.mobile,
-              text: finalMessage,
-              dltTemplateId: dltTplId
-            })
-          });
-          const data = await res.json();
-          if (data && data.success) return { ok: true, mode: "GAS Relay" };
-        } catch (_) {}
-      }
-
-      // 2. Direct SMSAlert / Gateway HTTP Call
-      if (cfg.method === "GET") {
-        const urlObj = new URL(cfg.endpoint);
-        if (cfg.apiKey) urlObj.searchParams.set(keys.keyParam, cfg.apiKey);
-        if (cfg.senderId) urlObj.searchParams.set("sender", cfg.senderId);
-        if (dltTplId) urlObj.searchParams.set(keys.tplParam || "dltTemplateId", dltTplId);
-        urlObj.searchParams.set(keys.mobileKey, fullMobile);
-        urlObj.searchParams.set(keys.msgKey, finalMessage);
-
-        try {
-          const res = await fetch(urlObj.toString(), { method: "GET" });
-          const txt = await res.text();
-          if (res.ok && (txt.includes('"success"') || txt.toLowerCase().includes("success") || res.status === 200)) {
-            return { ok: true, mode: "Direct API" };
+          if (error.context && typeof error.context.json === "function") {
+            const body = await error.context.json();
+            detail = body?.error || body?.message || detail;
           }
-          return { ok: false, mode: "Rejected: " + txt.slice(0, 80) };
-        } catch (corsErr) {
-          // Browser CORS fallback: fires GET request directly to SMSAlert server even if browser hides response
-          await fetch(urlObj.toString(), { method: "GET", mode: "no-cors" });
-          return { ok: true, mode: "Sent (Browser No-CORS)" };
-        }
-      } else {
-        const bodyObj = {};
-        if (cfg.apiKey) bodyObj[keys.keyParam] = cfg.apiKey;
-        if (cfg.senderId) bodyObj.sender = cfg.senderId;
-        if (dltTplId) bodyObj[keys.tplParam || "dltTemplateId"] = dltTplId;
-        bodyObj[keys.mobileKey] = fullMobile;
-        bodyObj[keys.msgKey] = finalMessage;
-
-        const isJson = cfg.method === "POST_JSON";
-        try {
-          const res = await fetch(cfg.endpoint, {
-            method: "POST",
-            headers: { "Content-Type": isJson ? "application/json" : "application/x-www-form-urlencoded" },
-            body: isJson ? JSON.stringify(bodyObj) : new URLSearchParams(bodyObj).toString()
-          });
-          return { ok: res.ok, mode: "Direct POST" };
-        } catch (_) {
-          return { ok: false, mode: "Network/CORS Error" };
-        }
+        } catch (_) {}
+        return { ok: false, mode: detail };
       }
+      if (data?.success === true) return { ok: true, mode: "Supabase Edge Function" };
+      return { ok: false, mode: data?.error || "SMS gateway rejected the request" };
     }
 
     async function sendBulkOutageSMS() {
@@ -5229,58 +5217,60 @@ commit;
       const dltTplId = document.getElementById("smsActiveTplDisplay").value.trim() || cfg.templateId;
       const recipients = getCombinedSmsRecipients();
 
-      if (!cfg.endpoint) return showToast("Please configure SMS Gateway API URL first!");
       if (!msgTemplate) return showToast("Please enter the SMS message!");
       if (!recipients.length) return showToast("Kam se kam 1 customer select karein ya manual number daalein!");
-
-      if (!await appConfirm(`${recipients.length} number(s) par SMS bhejne wale hain. Kya aap sure hain?`, { title: 'Confirm SMS sending', confirmText: 'Confirm', danger: false })) { showToast('SMS sending cancelled.'); return; }
+      if (!await appConfirm(`${recipients.length} number(s) par SMS bhejne wale hain. Kya aap sure hain?`, { title: 'Confirm SMS sending', confirmText: 'Confirm', danger: false })) {
+        showToast('SMS sending cancelled.');
+        return;
+      }
 
       const btn = document.getElementById("sendBulkSmsBtn");
       const progressEl = document.getElementById("smsLiveProgress");
+      const originalText = btn.textContent;
       btn.disabled = true;
-
-      const keys = parseKeysMap(cfg.queryKeys);
       let sentCount = 0;
       let failedCount = 0;
       let lastMode = "";
 
-      for (let i = 0; i < recipients.length; i++) {
-        const r = recipients[i];
-        btn.textContent = `Sending ${i + 1} / ${recipients.length}...`;
-        progressEl.textContent = `Sending to ${r.name} (${r.mobile})...`;
+      try {
+        for (let i = 0; i < recipients.length; i++) {
+          const r = recipients[i];
+          btn.textContent = `Sending ${i + 1} / ${recipients.length}...`;
+          progressEl.textContent = `Sending to ${r.name} (${r.mobile})...`;
 
-        const personalizedText = buildPersonalizedSmsText(msgTemplate, r);
-        const result = await dispatchSingleSmsRequest(cfg, keys, r, personalizedText, dltTplId);
-        lastMode = result.mode;
-        if (result.ok) sentCount++;
-        else failedCount++;
+          const personalizedText = buildPersonalizedSmsText(msgTemplate, r);
+          let result;
+          try {
+            result = await dispatchSingleSmsRequest(cfg, null, r, personalizedText, dltTplId);
+          } catch (sendError) {
+            result = { ok: false, mode: sendError?.message || "Request failed" };
+          }
+          lastMode = result.mode || "";
+          if (result.ok) sentCount++;
+          else failedCount++;
 
-        if (i < recipients.length - 1) {
-          await new Promise(res => setTimeout(res, 250));
+          if (i < recipients.length - 1) await new Promise(res => setTimeout(res, 250));
         }
+
+        const targetLabel = document.getElementById("smsTargetTower").selectedOptions[0].text;
+        const manualNums = getParsedManualNumbers();
+        const fullTargetDesc = manualNums.length ? `${targetLabel} + Manual (${manualNums.join(", ")})` : targetLabel;
+        const logs = JSON.parse(localStorage.getItem("isp_sms_logs") || "[]");
+        logs.unshift({
+          time: new Date().toLocaleString(),
+          date: new Date().toISOString().slice(0, 10),
+          target: fullTargetDesc,
+          summary: `Sent: ${sentCount} | Failed: ${failedCount} (${lastMode})`,
+          message: msgTemplate
+        });
+        localStorage.setItem("isp_sms_logs", JSON.stringify(logs.slice(0, 50)));
+        renderSmsLogs();
+        progressEl.textContent = `Done! Sent: ${sentCount}, Failed: ${failedCount}`;
+        showToast(`SMS Finished: ${sentCount} sent, ${failedCount} failed!`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
       }
-
-      const targetLabel = document.getElementById("smsTargetTower").selectedOptions[0].text;
-      const manualNums = getParsedManualNumbers();
-      const fullTargetDesc = manualNums.length
-        ? `${targetLabel} + Manual (${manualNums.join(", ")})`
-        : targetLabel;
-
-      const logs = JSON.parse(localStorage.getItem("isp_sms_logs") || "[]");
-      logs.unshift({
-        time: new Date().toLocaleString(),
-        date: new Date().toISOString().slice(0, 10),
-        target: fullTargetDesc,
-        summary: `Sent: ${sentCount} | Failed: ${failedCount} (${lastMode})`,
-        message: msgTemplate
-      });
-      localStorage.setItem("isp_sms_logs", JSON.stringify(logs.slice(0, 50)));
-      renderSmsLogs();
-
-      btn.disabled = false;
-      btn.textContent = "🚨 Send SMS Now";
-      progressEl.textContent = `Done! Sent: ${sentCount}, Failed: ${failedCount}`;
-      showToast(`SMS Finished: ${sentCount} sent, ${failedCount} failed!`);
     }
 
     function renderSmsLogs() {

@@ -313,7 +313,7 @@ body{background-color:#eef3fa}
             <button onclick="switchTab('customers')" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
               + Add / Renew Customer
             </button>
-            <button onclick="refreshAllData()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+            <button onclick="refreshTabData('dashboard', this)" data-tab-refresh="dashboard" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
               🔄 Refresh
             </button>
           </div>
@@ -421,6 +421,8 @@ body{background-color:#eef3fa}
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <h2 class="text-xl font-extrabold text-slate-900">Towers / POP Locations</h2>
           <p class="text-xs text-slate-500 mt-0.5">Manage wireless & fiber towers, rooftop rents, and GPS coordinates</p>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('towers', this)" data-tab-refresh="towers" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <form id="towerForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           <input id="towerName" type="text" required placeholder="Tower Name *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
@@ -471,6 +473,8 @@ body{background-color:#eef3fa}
             <span class="inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-600"></span>2nd Secondary Tower</span>
             <span class="text-slate-500">Map pins require Latitude, Longitude.</span>
           </div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('networkmap', this)" data-tab-refresh="networkmap" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <div class="space-y-5">
           <div class="relative w-full bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -516,6 +520,8 @@ body{background-color:#eef3fa}
               <option value="DUE">Has Pending Due</option>
             </select>
           </div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('customers', this)" data-tab-refresh="customers" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <form id="customerForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -658,6 +664,8 @@ body{background-color:#eef3fa}
             <input id="pnlTo" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
             <button type="button" onclick="downloadSupabaseSetupSql()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Download DB Fix SQL</button>
           </div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('accounts', this)" data-tab-refresh="accounts" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <!-- 4 KPI Cards for Sales, Purchase, Gross Profit & Net Profit -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 num">
@@ -769,6 +777,8 @@ body{background-color:#eef3fa}
               <option value="Switch">Switch / NVR / PoE</option>
             </select>
           </div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('devices', this)" data-tab-refresh="devices" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <form id="deviceForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -826,6 +836,8 @@ body{background-color:#eef3fa}
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <h2 class="text-xl font-extrabold text-slate-900">Complaints & Fault Log</h2>
           <p class="text-xs text-slate-500 mt-0.5">Track, edit, and resolve outages, cable cuts, and camera/device faults</p>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('complaints', this)" data-tab-refresh="complaints" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <form id="complaintForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3">
           <input id="compTitle" type="text" required placeholder="Issue Title (e.g. Fiber Cut / Camera Offline) *" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
@@ -865,6 +877,8 @@ body{background-color:#eef3fa}
               🖨️ Print / Save PDF
             </button>
           </div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('invoices', this)" data-tab-refresh="invoices" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <details id="companySettingsDetails" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm no-print">
           <summary class="px-5 py-4 cursor-pointer font-bold text-sm text-slate-900 flex items-center justify-between">
@@ -1150,6 +1164,8 @@ body{background-color:#eef3fa}
           </div>
           <button onclick="exportVillagesCsv()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">⬇️ Export CSV</button>
 
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('villages', this)" data-tab-refresh="villages" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <div id="vilDbStatus" class="hidden p-4 rounded-2xl text-xs font-semibold border"></div>
         <div id="vilSetupWarn" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ Villages table nahi mili. Supabase SQL Editor me <b>shanzone_fix.sql</b> run karein, phir page refresh karein.</div>
@@ -1199,12 +1215,16 @@ body{background-color:#eef3fa}
             <label class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold cursor-pointer">Restore backup<input type="file" accept=".json" class="sr-only" onchange="BK.restore(this)"></label>
           </div>
           <p id="bk-log" class="mt-4 text-sm"></p>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('backup', this)" data-tab-refresh="backup" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
       </section>
       <section id="tab-agents" class="tab-panel hidden space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <div><h2 class="text-xl font-extrabold text-slate-900">Shan WiFi Agent</h2><p class="text-xs text-slate-500 mt-0.5">Agents, users, commission, ledger aur PDF reports</p></div>
           <div id="ag-nav" class="flex flex-wrap gap-2"></div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('agents', this)" data-tab-refresh="agents" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <div id="ag-body"></div>
       </section>
@@ -1212,6 +1232,8 @@ body{background-color:#eef3fa}
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <div><h2 class="text-xl font-extrabold text-slate-900">Shan WiFi Technician</h2><p class="text-xs text-slate-500 mt-0.5">Technicians, assigned users, monthly commission, ledger aur reports</p></div>
           <div id="tech-nav" class="flex flex-wrap gap-2"></div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('technician', this)" data-tab-refresh="technician" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <div id="tech-body" class="space-y-4"><div class="bg-white p-5 rounded-2xl border border-slate-200 text-sm text-slate-500">Technician data load ho raha hai…</div></div>
       </section>
@@ -1220,6 +1242,8 @@ body{background-color:#eef3fa}
           <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full mb-1">Customer Service Form</span>
           <h2 class="text-xl font-extrabold text-slate-900">Service Application Forms</h2>
           <p class="text-xs text-slate-500 mt-0.5">New form, photo + Aadhaar upload, save / edit / view / download / print, plans & form settings</p>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('forms', this)" data-tab-refresh="forms" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <iframe id="formsFrame" title="Service Forms" class="w-full bg-transparent border-0" style="min-height:calc(100vh - 220px);height:1400px"></iframe>
       </section>
@@ -1234,6 +1258,8 @@ body{background-color:#eef3fa}
           <button type="button" onclick="resetDefaultSmsSettings()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer">
             🔄 Reset SHAZON Default API
           </button>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('sms', this)" data-tab-refresh="sms" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
 
         <!-- 1. SMS Gateway Configuration (Credentials stay in Supabase Edge Function Secrets) -->
@@ -1422,6 +1448,8 @@ body{background-color:#eef3fa}
               Clear All
             </button>
           </div>
+        
+          <div class="w-full flex justify-end mt-2"><button type="button" onclick="refreshTabData('reports', this)" data-tab-refresh="reports" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-wait">🔄 Refresh</button></div>
         </div>
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
@@ -4292,12 +4320,31 @@ commit;
         else if(X.sub==="towers")renderTowers();
         else if(X.sub==="reports")renderReports();
       }
+      async function reload() {
+        if (!supabaseClient) throw new Error("Admin Supabase session required hai.");
+        const [p,u,l] = await Promise.all([
+          supabaseClient.from(T.profiles).select("*").order("created_at",{ascending:false}),
+          supabaseClient.from(T.users).select("*").order("created_at",{ascending:false}),
+          supabaseClient.from(T.ledger).select("*").order("entry_date",{ascending:false})
+        ]);
+        const failed = [p,u,l].find(r=>r.error);
+        if (failed) {
+          window.__technicianCommissionLoadError = failed.error.message || "Technician data refresh nahi hua.";
+          throw new Error(window.__technicianCommissionLoadError);
+        }
+        state.technicianProfiles = p.data || [];
+        state.technicianUsers = u.data || [];
+        state.technicianCommissionLedger = l.data || [];
+        window.__technicianCommissionLoadError = "";
+        merge();
+        const panel=$("tab-technician");
+        if(panel && !panel.classList.contains("hidden")) go(X.sub);
+        return true;
+      }
       async function refresh() {
         merge();
-        if(X.sub==="overview"||X.sub==="technicians"||X.sub==="users"||X.sub==="ledger"||X.sub==="towers"||X.sub==="reports") {
-          const panel=$("tab-technician");
-          if(panel && !panel.classList.contains("hidden")) go(X.sub);
-        }
+        const panel=$("tab-technician");
+        if(panel && !panel.classList.contains("hidden")) go(X.sub);
       }
       async function deleteUser(id) {
         const u=rawUsers().find(x=>x.id===id);if(!u)return;
@@ -4331,7 +4378,7 @@ commit;
         go:go,refresh:refresh,profileForm:profileForm,userForm:userForm,post:post,postAll:postAll,payment:paymentForm,
         search:v=>{X.q=String(v||"").toLowerCase();const old=$("tech-body");if(old)renderUsers();},
         showUsers:id=>{X.userFilter=id;go("users");},
-        deleteUser:deleteUser,deleteProfile:deleteProfile,deleteEntry:deleteEntry,downloadReport:downloadReport,downloadPDF:downloadPDF
+        deleteUser:deleteUser,deleteProfile:deleteProfile,deleteEntry:deleteEntry,downloadReport:downloadReport,downloadPDF:downloadPDF,reload:reload
       };
     })();
 
@@ -4618,6 +4665,183 @@ commit;
         `;
       }).join("");
     }
+    const TAB_REFRESH_TABLES = {
+      towers: { stateKey: "towers", order: "created_at", ascending: false },
+      customers: { stateKey: "customers", order: "expiry_date", ascending: true },
+      devices: { stateKey: "devices", order: "created_at", ascending: false },
+      complaints: { stateKey: "complaints", order: "opened_date", ascending: false },
+      transactions: { stateKey: "transactions", order: "date", ascending: false },
+      invoices: { stateKey: "invoices", order: "created_at", ascending: false },
+      villages: { stateKey: "villages", order: "name_en", ascending: true }
+    };
+
+    async function fetchTabTableAll(tableName) {
+      const config = TAB_REFRESH_TABLES[tableName];
+      if (!config) throw new Error("Unknown table: " + tableName);
+      const pageSize = 1000;
+      let query = supabaseClient.from(tableName).select("*", { count: "exact" });
+      query = query.order(config.order, { ascending: config.ascending });
+      const first = await query.range(0, pageSize - 1);
+      if (first.error) throw new Error(tableName + ": " + first.error.message);
+      const firstPage = first.data || [];
+      const total = Number.isFinite(first.count) ? first.count : firstPage.length;
+      const pages = [];
+      for (let page = 1; page < Math.ceil(total / pageSize); page++) {
+        let next = supabaseClient.from(tableName).select("*");
+        next = next.order(config.order, { ascending: config.ascending });
+        const from = page * pageSize;
+        pages.push(next.range(from, from + pageSize - 1));
+      }
+      const remaining = await Promise.all(pages);
+      const failure = remaining.find(result => result.error);
+      if (failure) throw new Error(tableName + ": " + failure.error.message);
+      return firstPage.concat(...remaining.map(result => result.data || []));
+    }
+
+    async function refreshTabTables(tableNames) {
+      const results = await Promise.all(tableNames.map(async name => [name, await fetchTabTableAll(name)]));
+      results.forEach(([name, rows]) => {
+        state[TAB_REFRESH_TABLES[name].stateKey] = rows;
+      });
+      return results;
+    }
+
+    async function refreshTabData(tabName, button) {
+      if (!supabaseClient) return showToast("Pehle admin login karein.");
+      window.__tabRefreshBusy = window.__tabRefreshBusy || {};
+      if (window.__tabRefreshBusy[tabName]) return;
+      window.__tabRefreshBusy[tabName] = true;
+      const control = button || document.querySelector('[data-tab-refresh="' + tabName + '"]');
+      const original = control ? control.innerHTML : "";
+      if (control) {
+        control.disabled = true;
+        control.setAttribute("aria-busy", "true");
+        control.innerHTML = "⏳ Refreshing…";
+      }
+      try {
+        switch (tabName) {
+          case "dashboard":
+            await refreshTabTables(["towers","customers","devices","complaints","transactions"]);
+            await Promise.all([A.refresh(), TECH.reload()]);
+            populateDropdowns();
+            renderDashboard();
+            break;
+
+          case "towers":
+            await refreshTabTables(["towers"]);
+            populateDropdowns();
+            renderTowers();
+            updateTowerParentOptions("new");
+            break;
+
+          case "networkmap":
+            await refreshTabTables(["towers"]);
+            renderNetworkMap();
+            break;
+
+          case "customers":
+            await refreshTabTables(["customers"]);
+            await Promise.resolve(A.syncCustomers());
+            await TECH.refresh();
+            renderCustomers();
+            break;
+
+          case "accounts":
+            await refreshTabTables(["customers","transactions"]);
+            await Promise.resolve(A.syncCustomers());
+            await TECH.refresh();
+            renderAccounts();
+            break;
+
+          case "devices":
+            await refreshTabTables(["devices","customers","towers"]);
+            renderDevices();
+            break;
+
+          case "complaints":
+            await refreshTabTables(["complaints","towers"]);
+            populateDropdowns();
+            renderComplaints();
+            break;
+
+          case "invoices": {
+            await refreshTabTables(["invoices"]);
+            const settings = await supabaseClient.from("company_settings").select("*").eq("id","default").maybeSingle();
+            if (settings.error) throw new Error("Company settings: " + settings.error.message);
+            if (settings.data) {
+              state.company = { ...state.company, ...settings.data };
+              localStorage.setItem("isp_company_settings", JSON.stringify(state.company));
+            }
+            syncCompanySettingsUI();
+            renderSavedInvoices();
+            buildInvoiceFromInputs();
+            break;
+          }
+
+          case "villages":
+            window.__villagesLoaded = false;
+            await loadAllVillages({ strict: true, force: true });
+            renderVillages();
+            break;
+
+          case "backup":
+            BK.info();
+            break;
+
+          case "agents":
+            await A.refresh();
+            break;
+
+          case "technician":
+            await TECH.reload();
+            break;
+
+          case "forms": {
+            const frame = document.getElementById("formsFrame");
+            if (frame && frame.dataset.ready) {
+              const confirmed = await appConfirm(
+                "Service Forms iframe reload hoga. Jo form abhi save nahi kiya gaya hai, woh unsaved changes lose kar sakta hai.",
+                { title: "Refresh Service Forms", confirmText: "Refresh", danger: false }
+              );
+              if (!confirmed) return;
+              frame.srcdoc = document.getElementById("formPortalSrc").textContent.replace(/<\\\/script/g, "<" + "/script");
+            } else if (frame) {
+              frame.dataset.ready = "1";
+              frame.srcdoc = document.getElementById("formPortalSrc").textContent.replace(/<\\\/script/g, "<" + "/script");
+            }
+            break;
+          }
+
+          case "sms":
+            await refreshTabTables(["customers"]);
+            selectedSmsCustomerIds = new Set([...selectedSmsCustomerIds].filter(id => state.customers.some(customer => customer.id === id)));
+            renderSmsCustomerChecklist();
+            updateSmsRecipientCount();
+            break;
+
+          case "reports":
+            await refreshTabTables(["customers","transactions"]);
+            await Promise.all([A.refresh(), TECH.reload()]);
+            renderReportPreview();
+            break;
+
+          default:
+            throw new Error("Is tab ke liye refresh handler configured nahi hai.");
+        }
+        showToast("✅ " + (document.querySelector('[data-tab="' + tabName + '"]')?.textContent?.trim() || tabName) + " data refresh ho gaya.");
+      } catch (error) {
+        console.error("Tab refresh failed:", tabName, error);
+        showToast("❌ Refresh fail: " + (error && error.message ? error.message : String(error)));
+      } finally {
+        window.__tabRefreshBusy[tabName] = false;
+        if (control) {
+          control.disabled = false;
+          control.removeAttribute("aria-busy");
+          control.innerHTML = original || "🔄 Refresh";
+        }
+      }
+    }
+
     function renderDashboard() {
       const active = shanActiveCustomerList().length;
       const expired = state.customers.filter(c => !shanActiveCustomer(c)).length;

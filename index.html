@@ -3065,7 +3065,6 @@ boot();
       transactions: [],
       invoices: [],
       technicianCommissionLedger: [],
-      technicianCommissionSettings: { id: "default", technician_name: "Technician", rate_per_customer: 50 },
       technicianProfiles: [],
       technicianUsers: [],
       company: {
@@ -4374,7 +4373,7 @@ commit;
     }
     async function refreshAllData() {
       if (!supabaseClient) return;
-      const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, techProfileRes, techUsersRes, techLedgerRes, techSettingsRes] = await Promise.all([
+      const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, techProfileRes, techUsersRes, techLedgerRes] = await Promise.all([
         supabaseClient.from("towers").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("customers").select("*").order("expiry_date", { ascending: true }),
         supabaseClient.from("devices").select("*").order("created_at", { ascending: false }),
@@ -4384,8 +4383,7 @@ commit;
         supabaseClient.from("company_settings").select("*").eq("id", "default").maybeSingle(),
         supabaseClient.from("technician_profiles").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("technician_users").select("*").order("created_at", { ascending: false }),
-        supabaseClient.from("technician_commission_ledger").select("*").order("entry_date", { ascending: false }),
-        supabaseClient.from("technician_commission_settings").select("*").eq("id", "default").maybeSingle()
+        supabaseClient.from("technician_commission_ledger").select("*").order("entry_date", { ascending: false })
       ]);
       window.__transactionsLoadError = txRes.error ? (txRes.error.message || String(txRes.error)) : "";
       state.towers = tRes.data || [];
@@ -4397,7 +4395,6 @@ commit;
       state.technicianProfiles = techProfileRes.data || [];
       state.technicianUsers = techUsersRes.data || [];
       state.technicianCommissionLedger = techLedgerRes.data || [];
-      state.technicianCommissionSettings = techSettingsRes.data || state.technicianCommissionSettings;
       window.__technicianCommissionLoadError = techProfileRes.error || techUsersRes.error || techLedgerRes.error
         ? (techProfileRes.error?.message || techUsersRes.error?.message || techLedgerRes.error?.message || "Technician data load nahi hua.") : "";
       if (setRes.data) {
@@ -4467,10 +4464,6 @@ commit;
       const fromMonth = from ? String(from).slice(0, 7) : "0000-00";
       const toMonth = to ? String(to).slice(0, 7) : "9999-99";
       return monthKey >= fromMonth && monthKey <= toMonth;
-    }
-    function shanTechnicianRate() {
-      const rate = Number(state.technicianCommissionSettings && state.technicianCommissionSettings.rate_per_customer);
-      return Number.isFinite(rate) && rate >= 0 ? rate : 50;
     }
     function shanActiveCustomerList() {
       return (state.customers || []).filter(shanActiveCustomer);
@@ -6761,7 +6754,7 @@ commit;
   </script>
 <script>
 const A = (() => {
-  const A = { agents: [], rawUsers: [], users: [], ledger: [], sub: 'overview', q: '', lf: 'all', missing: false };
+  const A = { agents: [], rawUsers: [], users: [], ledger: [], sub: 'overview', q: '', lf: 'all', missing: false, loaded: false };
   const T = { a: 'agent_profiles', u: 'agent_users', l: 'agent_ledger' };
   const $ = id => document.getElementById(id);
   const esc = s => {
@@ -6806,9 +6799,10 @@ const A = (() => {
     if (!sb()) return;
     const r = await Promise.all([T.a, T.u, T.l].map(t => sb().from(t).select('*').order('created_at', { ascending: false })));
     A.missing = r.some(x => x.error);
-    if (A.missing) return;
+    if (A.missing) { A.loaded = false; return; }
     [A.agents, A.rawUsers, A.ledger] = r.map(x => x.data || []);
     merge();
+    A.loaded = true;
   }
   const stats = id => {
     const us = A.users.filter(u => u.agent_id === id), act = us.filter(u => u.status === 'active').length, rate = Number((agent(id) || {}).rate || 0);
@@ -7136,6 +7130,12 @@ const A = (() => {
     else { body.innerHTML = views[sub](); if (sub === 'reports') renderReports(); }
   };
   A.refresh = async () => { await load(); if (A.sub === 'reports' && !A.missing) renderReports(); else A.go(A.sub); };
+  A.syncCustomers = () => {
+    if (!A.loaded) return A.refresh();
+    merge();
+    const panel = $('tab-agents');
+    if (panel && !panel.classList.contains('hidden')) A.go(A.sub);
+  };
   A.search = v => { A.q = v; $('ag-urows').innerHTML = userRows(); };
   A.mask = maskDate; A.range = setRange; A.dl = downloadReport; A.wa = shareReport;
   A.pick = (id, v) => { $(id).value = dmy(v); };
@@ -7234,7 +7234,8 @@ const A = (() => {
 const _refreshAll = refreshAllData;
 refreshAllData = async function () {
   await _refreshAll();
-  await A.refresh();
+  if (A.loaded) A.syncCustomers();
+  else await A.refresh();
   await TECH.refresh();
   renderCustomers();
   renderDashboard();

@@ -4363,7 +4363,7 @@ commit;
         const fr = document.getElementById("formsFrame");
         if (!fr.dataset.ready) { fr.dataset.ready = "1"; fr.srcdoc = document.getElementById("formPortalSrc").textContent.replace(/<\\\/script/g, "<" + "/script"); }
       }
-      if (tabName === "villages") renderVillages();
+      if (tabName === "villages") ensureVillagesLoaded(true);
       if (tabName === "reports") renderReportPreview();
       if (tabName === "invoices") buildInvoiceFromInputs();
       if (tabName === "dashboard") renderDashboard();
@@ -4387,7 +4387,7 @@ commit;
     }
     async function refreshAllData() {
       if (!supabaseClient) return;
-      const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, vilRes, techProfileRes, techUsersRes, techLedgerRes, techSettingsRes] = await Promise.all([
+      const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, techProfileRes, techUsersRes, techLedgerRes, techSettingsRes] = await Promise.all([
         supabaseClient.from("towers").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("customers").select("*").order("expiry_date", { ascending: true }),
         supabaseClient.from("devices").select("*").order("created_at", { ascending: false }),
@@ -4395,26 +4395,11 @@ commit;
         supabaseClient.from("transactions").select("*").order("date", { ascending: false }),
         supabaseClient.from("invoices").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("company_settings").select("*").eq("id", "default").maybeSingle(),
-        supabaseClient.from("villages").select("id").limit(1),
         supabaseClient.from("technician_profiles").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("technician_users").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("technician_commission_ledger").select("*").order("entry_date", { ascending: false }),
         supabaseClient.from("technician_commission_settings").select("*").eq("id", "default").maybeSingle()
       ]);
-      window.__villagesMissing = !!vilRes.error;
-      window.__villagesLoadError = vilRes.error ? (vilRes.error.message || String(vilRes.error)) : "";
-      if (vilRes.error) {
-        state.villages = [];
-      } else {
-        try {
-          state.villages = await loadAllVillages({ strict: true });
-          window.__villagesLoadError = "";
-        } catch (villageLoadError) {
-          state.villages = [];
-          window.__villagesMissing = true;
-          window.__villagesLoadError = villageLoadError?.message || String(villageLoadError);
-        }
-      }
       window.__transactionsLoadError = txRes.error ? (txRes.error.message || String(txRes.error)) : "";
       state.towers = tRes.data || [];
       state.customers = cRes.data || [];
@@ -4440,7 +4425,7 @@ commit;
       renderDevices();
       renderComplaints();
       renderAccounts();
-      try { renderVillages(); fillPppoeVillageSelect(); checkPppoe(); } catch (e) { console.error(e); }
+      try { fillPppoeVillageSelect(); checkPppoe(); } catch (e) { console.error(e); }
       renderSavedInvoices();
       buildInvoiceFromInputs();
       renderSmsCustomerChecklist();
@@ -4921,21 +4906,82 @@ commit;
     // ================= VILLAGES / OLT CODES + PPPOE GUARD =================
     const PPPOE_RE = /^SZ-([A-Z]{5})-(\d{3,6})$/;
     let vilEditId = null, vilLimit = 100;
+    // Villages are large (7k+). Load lazily once per session, with parallel pages.
     async function loadAllVillages(options = {}) {
-      let all = [], from = 0;
-      for (;;) {
-        const { data, error } = await supabaseClient.from("villages").select("*").order("district").order("name_en").range(from, from + 999);
-        if (error) {
-          if (options.strict) throw new Error("Villages table read nahi ho paayi: " + error.message);
-          console.error("Villages load failed:", error);
-          break;
+      if (window.__villagesLoaded && !options.force) return state.villages;
+      if (window.__villagesLoadingPromise && !options.force) return window.__villagesLoadingPromise;
+
+      const loader = (async () => {
+        const pageSize = 1000;
+        const first = await supabaseClient.from("villages")
+          .select("*", { count: "exact" })
+          .order("district", { ascending: true })
+          .order("name_en", { ascending: true })
+          .order("olt_code", { ascending: true })
+          .range(0, pageSize - 1);
+        if (first.error) throw new Error("Villages table read nahi ho paayi: " + first.error.message);
+
+        const firstPage = first.data || [];
+        const total = Number.isFinite(first.count) ? first.count : firstPage.length;
+        const pageCount = Math.max(1, Math.ceil(total / pageSize));
+        const pageRequests = [];
+        for (let page = 1; page < pageCount; page++) {
+          const from = page * pageSize;
+          pageRequests.push(
+            supabaseClient.from("villages")
+              .select("*")
+              .order("district", { ascending: true })
+              .order("name_en", { ascending: true })
+              .order("olt_code", { ascending: true })
+              .range(from, from + pageSize - 1)
+          );
         }
-        if (!data) break;
-        all = all.concat(data);
-        if (data.length < 1000) break;
-        from += 1000;
+
+        const pageResults = await Promise.all(pageRequests);
+        const failed = pageResults.find(result => result.error);
+        if (failed) throw new Error("Villages ke remaining records load nahi hue: " + failed.error.message);
+
+        const all = firstPage.concat(...pageResults.map(result => result.data || []));
+        state.villages = all;
+        window.__villagesLoaded = true;
+        window.__villagesMissing = false;
+        window.__villagesLoadError = "";
+        return all;
+      })();
+
+      window.__villagesLoadingPromise = loader;
+      try {
+        return await loader;
+      } catch (error) {
+        window.__villagesLoaded = false;
+        window.__villagesMissing = true;
+        window.__villagesLoadError = error && error.message ? error.message : String(error);
+        if (options.strict) throw error;
+        console.error("Villages load failed:", error);
+        return [];
+      } finally {
+        if (window.__villagesLoadingPromise === loader) window.__villagesLoadingPromise = null;
       }
-      return all;
+    }
+
+    function ensureVillagesLoaded(renderAfterLoad = false) {
+      if (window.__villagesLoaded) {
+        if (renderAfterLoad) renderVillages();
+        return Promise.resolve(state.villages);
+      }
+      if (renderAfterLoad) {
+        const body = document.getElementById("vilBody");
+        if (body) body.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-500"><span class="inline-block animate-spin mr-2">◌</span> Villages load ho rahe hain…</td></tr>';
+      }
+      return loadAllVillages({ strict: true }).then(rows => {
+        if (renderAfterLoad) renderVillages();
+        return rows;
+      }).catch(error => {
+        window.__villagesMissing = true;
+        window.__villagesLoadError = error && error.message ? error.message : String(error);
+        if (renderAfterLoad) renderVillages();
+        return [];
+      });
     }
     function vilCountMap() {
       const mp = {};
@@ -4960,9 +5006,23 @@ commit;
     }
     function fillPppoeVillageSelect() {}
     function vilPick() {
-      const q = document.getElementById("custVillageSearch").value.trim().toLowerCase(), box = document.getElementById("custVillageList");
+      const input = document.getElementById("custVillageSearch");
+      const q = input.value.trim().toLowerCase(), box = document.getElementById("custVillageList");
       document.getElementById("custVillage").value = "";
       if (!q) { box.classList.add("hidden"); return; }
+      if (!window.__villagesLoaded) {
+        box.innerHTML = '<div class="px-3 py-2 text-slate-500">Village list pehli baar load ho rahi hai…</div>';
+        box.classList.remove("hidden");
+        if (!window.__villageSearchPending) {
+          window.__villageSearchPending = true;
+          ensureVillagesLoaded(false).finally(() => {
+            window.__villageSearchPending = false;
+            if (window.__villagesLoaded && document.activeElement === input) vilPick();
+            else if (!window.__villagesLoaded) box.innerHTML = '<div class="px-3 py-2 text-red-600">Village list load nahi hui. Network check karke dobara try karein.</div>';
+          });
+        }
+        return;
+      }
       const hits = state.villages.filter(v => (v.olt_code || "").toLowerCase().startsWith(q) || (v.name_en || "").toLowerCase().includes(q) || (v.name_hi || "").includes(q)).slice(0, 15);
       box.innerHTML = hits.length ? hits.map(v => `<div class="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100" onmousedown="vilChoose('${v.olt_code}')"><b class="font-mono text-blue-700">${esc(v.olt_code)}</b> — ${esc(v.name_en)} ${v.name_hi ? "(" + esc(v.name_hi) + ")" : ""}<div class="text-[10px] text-slate-500">${esc(v.district || "")}${v.pin_tehsil ? " · " + esc(v.pin_tehsil) : ""}</div></div>`).join("") : '<div class="px-3 py-2 text-slate-400">Koi gaon nahi mila — Villages tab me jodein</div>';
       box.classList.remove("hidden");
@@ -5106,7 +5166,11 @@ commit;
       else res = await supabaseClient.from("villages").insert([{ ...payload, olt_code: code }]);
       if (res.error) return showToast(/pin|tehsil/i.test(res.error.message) ? "Pehle shanzone_deep_fix.sql run karein (Villages table/columns/permissions)." : res.error.message);
       showToast(vilEditId ? "Village update ho gaya." : `Village ${code} save ho gaya.`);
-      vilResetForm(); await refreshAllData();
+      vilResetForm();
+      window.__villagesLoaded = false;
+      await loadAllVillages({ strict: true, force: true });
+      await refreshAllData();
+      if (!document.getElementById("tab-villages").classList.contains("hidden")) renderVillages();
     });
     async function vilDelete(id) {
       const v = state.villages.find(x => x.id === id); if (!v) return;
@@ -5116,7 +5180,11 @@ commit;
       const { data, error } = await supabaseClient.from("villages").delete().eq("id", id).select("id");
       if (error) return showToast('Village delete nahi hua: ' + error.message);
       if (!data || !data.length) return showToast('Village delete nahi hua: Supabase DELETE permission / RLS policy check karein.');
-      showToast("✅ Village delete ho gaya."); await refreshAllData();
+      showToast("✅ Village delete ho gaya.");
+      window.__villagesLoaded = false;
+      await loadAllVillages({ strict: true, force: true });
+      await refreshAllData();
+      if (!document.getElementById("tab-villages").classList.contains("hidden")) renderVillages();
     }
     function vilCopyNext(code) { const v = villageByCode(code); if (!v) return; const id = nextPppoeId(v); (navigator.clipboard ? navigator.clipboard.writeText(id) : Promise.reject()).then(() => showToast(`Copy ho gaya: ${id}`)).catch(() => showToast(id)); }
     function updateVillageDbStatus() {

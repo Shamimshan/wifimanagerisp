@@ -4702,6 +4702,12 @@ commit;
       const results = await Promise.all(tableNames.map(async name => [name, await fetchTabTableAll(name)]));
       results.forEach(([name, rows]) => {
         state[TAB_REFRESH_TABLES[name].stateKey] = rows;
+        if (name === "transactions") window.__transactionsLoadError = "";
+        if (name === "villages") {
+          window.__villagesLoaded = true;
+          window.__villagesMissing = false;
+          window.__villagesLoadError = "";
+        }
       });
       return results;
     }

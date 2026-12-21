@@ -1222,12 +1222,11 @@ body{background-color:#eef3fa}
         <div id="ag-body"></div>
       </section>
       <section id="tab-technician" class="tab-panel hidden space-y-5">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-cyan-700 bg-cyan-50 px-2.5 py-0.5 rounded-full mb-1">Monthly operating cost</span>
-          <h2 class="text-xl font-extrabold text-slate-900">Technician Commission</h2>
-          <p class="text-xs text-slate-500 mt-1">Har active customer par monthly technician commission. Commission profit se ek baar deduct hoga; payment outstanding balance settle karega.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div><h2 class="text-xl font-extrabold text-slate-900">Shan WiFi Technician</h2><p class="text-xs text-slate-500 mt-0.5">Technicians, assigned users, monthly commission, ledger aur reports</p></div>
+          <div id="tech-nav" class="flex flex-wrap gap-2"></div>
         </div>
-        <div id="technicianCommissionContent" class="space-y-5"><div class="bg-white p-5 rounded-2xl border border-slate-200 text-sm text-slate-500">Technician commission data load ho raha hai…</div></div>
+        <div id="tech-body" class="space-y-4"><div class="bg-white p-5 rounded-2xl border border-slate-200 text-sm text-slate-500">Technician data load ho raha hai…</div></div>
       </section>
       <section id="tab-forms" class="tab-panel hidden space-y-4">
         <div class="no-print bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -3080,6 +3079,8 @@ boot();
       invoices: [],
       technicianCommissionLedger: [],
       technicianCommissionSettings: { id: "default", technician_name: "Technician", rate_per_customer: 50 },
+      technicianProfiles: [],
+      technicianUsers: [],
       company: {
         company_name: "Shan WiFi",
         tagline: "High-Speed Fiber & Wireless Broadband",
@@ -3979,7 +3980,7 @@ commit;
       if (tabName === "invoices") buildInvoiceFromInputs();
       if (tabName === "dashboard") renderDashboard();
       if (tabName === "networkmap") renderNetworkMap();
-      if (tabName === "technician") renderTechnicianCommission();
+      if (tabName === "technician") TECH.go(TECH.sub);
       if (tabName === "sms") {
         renderSmsCustomerChecklist();
         updateSmsRecipientCount();
@@ -3998,7 +3999,7 @@ commit;
     }
     async function refreshAllData() {
       if (!supabaseClient) return;
-      const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, vilRes, techLedgerRes, techSettingsRes] = await Promise.all([
+      const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, vilRes, techProfileRes, techUsersRes, techLedgerRes, techSettingsRes] = await Promise.all([
         supabaseClient.from("towers").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("customers").select("*").order("expiry_date", { ascending: true }),
         supabaseClient.from("devices").select("*").order("created_at", { ascending: false }),
@@ -4007,6 +4008,8 @@ commit;
         supabaseClient.from("invoices").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("company_settings").select("*").eq("id", "default").maybeSingle(),
         supabaseClient.from("villages").select("id").limit(1),
+        supabaseClient.from("technician_profiles").select("*").order("created_at", { ascending: false }),
+        supabaseClient.from("technician_users").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("technician_commission_ledger").select("*").order("entry_date", { ascending: false }),
         supabaseClient.from("technician_commission_settings").select("*").eq("id", "default").maybeSingle()
       ]);
@@ -4031,10 +4034,12 @@ commit;
       state.complaints = compRes.data || [];
       state.transactions = txRes.data || [];
       state.invoices = invRes.data || [];
+      state.technicianProfiles = techProfileRes.data || [];
+      state.technicianUsers = techUsersRes.data || [];
       state.technicianCommissionLedger = techLedgerRes.data || [];
       state.technicianCommissionSettings = techSettingsRes.data || state.technicianCommissionSettings;
-      window.__technicianCommissionLoadError = techLedgerRes.error || techSettingsRes.error
-        ? (techLedgerRes.error?.message || techSettingsRes.error?.message || "Technician commission data load nahi hua.") : "";
+      window.__technicianCommissionLoadError = techProfileRes.error || techUsersRes.error || techLedgerRes.error
+        ? (techProfileRes.error?.message || techUsersRes.error?.message || techLedgerRes.error?.message || "Technician data load nahi hua.") : "";
       if (setRes.data) {
         state.company = { ...state.company, ...setRes.data };
         localStorage.setItem("isp_company_settings", JSON.stringify(state.company));
@@ -6860,7 +6865,7 @@ switchTab = function (t) { _switchTab(t); if (t === 'agents') A.go(A.sub); };
 
 <script>
 const BK = (() => {
-  const TABLES = ['towers', 'villages', 'company_settings', 'form_plans', 'form_settings', 'customers', 'devices', 'complaints', 'transactions', 'invoices', 'service_forms', 'agent_profiles', 'agent_users', 'agent_ledger', 'technician_commission_settings', 'technician_commission_ledger'];
+  const TABLES = ['towers', 'villages', 'company_settings', 'form_plans', 'form_settings', 'customers', 'devices', 'complaints', 'transactions', 'invoices', 'service_forms', 'agent_profiles', 'agent_users', 'agent_ledger', 'technician_profiles', 'technician_users', 'technician_commission_settings', 'technician_commission_ledger'];
   const $ = id => document.getElementById(id);
   const say = (t, ok) => { const e = $('bk-log'); e.className = 'mt-4 text-sm whitespace-pre-line ' + (ok === false ? 'text-red-700' : 'text-slate-700'); e.textContent = t; };
   const stamp = () => new Date().toLocaleDateString('en-CA');

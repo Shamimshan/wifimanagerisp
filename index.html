@@ -3786,6 +3786,169 @@ commit;
     function hideLoginError() {
       document.getElementById("loginError").classList.add("hidden");
     }
+
+    // ================= TECHNICIAN COMMISSION TAB =================
+    function technicianPeriodLabel(periodMonth) {
+      const parts = String(periodMonth || "").slice(0, 7).split("-");
+      if (parts.length !== 2) return String(periodMonth || "");
+      return new Date(Number(parts[0]), Number(parts[1]) - 1, 1)
+        .toLocaleString("en-IN", { month: "long", year: "numeric" });
+    }
+    function technicianPeriodRows(periodMonth) {
+      return (state.technicianCommissionLedger || []).filter(r =>
+        String(r.period_month).slice(0, 10) === String(periodMonth).slice(0, 10)
+      );
+    }
+    function technicianPeriodSummary(periodMonth) {
+      const rows = technicianPeriodRows(periodMonth);
+      const commission = rows.find(r => r.entry_type === "commission");
+      const payments = rows.filter(r => r.entry_type === "payment");
+      const paid = payments.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+      const activeCount = commission ? Number(commission.active_customer_count || 0) : shanActiveCustomerList().length;
+      const rate = commission ? Number(commission.rate_per_customer || 0) : shanTechnicianRate();
+      const total = commission ? Number(commission.amount || 0) : activeCount * rate;
+      return { commission, payments, paid, due: Math.max(0, total - paid), total, activeCount, rate };
+    }
+    function renderTechnicianCommission() {
+      const host = document.getElementById("technicianCommissionContent");
+      if (!host) return;
+      if (window.__technicianCommissionLoadError) {
+        host.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-amber-200 text-sm text-amber-800">Technician commission database load error: '
+          + esc(window.__technicianCommissionLoadError) + '. Supabase migration, permissions ya admin login check karein.</div>';
+        return;
+      }
+      const today = shanIndiaTodayISO();
+      const currentPeriod = today.slice(0, 7) + "-01";
+      const current = technicianPeriodSummary(currentPeriod);
+      const posted = !!current.commission;
+      const name = state.technicianCommissionSettings?.technician_name || "Technician";
+      const rate = shanTechnicianRate();
+      const allRows = [...(state.technicianCommissionLedger || [])].sort((a, b) =>
+        String(b.entry_date || "").localeCompare(String(a.entry_date || "")) ||
+        String(b.created_at || "").localeCompare(String(a.created_at || ""))
+      );
+      const periodsForPayment = [...new Set(allRows
+        .filter(r => r.entry_type === "commission")
+        .map(r => String(r.period_month).slice(0, 10)))];
+      const payOptions = periodsForPayment.map(period => {
+        const item = technicianPeriodSummary(period);
+        return item.due > 0
+          ? '<option value="' + esc(period) + '">' + esc(technicianPeriodLabel(period)) + ' · Due ₹' + item.due.toLocaleString("en-IN") + '</option>'
+          : "";
+      }).join("");
+      const historyRows = allRows.length ? allRows.map(r => {
+        const isCommission = r.entry_type === "commission";
+        const detail = isCommission
+          ? Number(r.active_customer_count || 0) + ' active × ₹' + Number(r.rate_per_customer || 0)
+          : esc(r.note || "Technician payment");
+        return '<tr class="border-t border-slate-100">'
+          + '<td class="p-3 whitespace-nowrap">' + esc(r.entry_date || "") + '</td>'
+          + '<td class="p-3 whitespace-nowrap">' + esc(technicianPeriodLabel(r.period_month)) + '</td>'
+          + '<td class="p-3">' + (isCommission
+            ? '<span class="text-indigo-700 font-semibold">Commission expense</span>'
+            : '<span class="text-emerald-700 font-semibold">Payment</span>') + '</td>'
+          + '<td class="p-3">' + detail + '</td>'
+          + '<td class="p-3 text-right font-bold ' + (isCommission ? "text-indigo-700" : "text-emerald-700") + '">'
+          + (isCommission ? "" : "− ") + '₹' + Number(r.amount || 0).toLocaleString("en-IN") + '</td></tr>';
+      }).join("") : '<tr><td colspan="5" class="p-5 text-center text-slate-400">Abhi tak technician commission entry nahi hai.</td></tr>';
+
+      host.innerHTML = [
+        '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 num">',
+        '<div class="bg-white p-5 rounded-2xl border border-cyan-200 shadow-sm"><div class="text-xs font-semibold text-cyan-700">Active customers this month</div><div class="text-3xl font-black text-cyan-700 mt-1">' + current.activeCount + '</div><div class="text-[11px] text-slate-500 mt-1">Valid expiry + account active</div></div>',
+        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><div class="text-xs font-semibold text-slate-600">Rate per active customer</div><div class="text-3xl font-black text-slate-900 mt-1">₹' + rate.toLocaleString("en-IN") + '</div><div class="text-[11px] text-slate-500 mt-1">Monthly technician rate</div></div>',
+        '<div class="bg-white p-5 rounded-2xl border border-indigo-200 shadow-sm"><div class="text-xs font-semibold text-indigo-700">Commission · ' + esc(technicianPeriodLabel(currentPeriod)) + '</div><div class="text-3xl font-black text-indigo-700 mt-1">₹' + current.total.toLocaleString("en-IN") + '</div><div class="text-[11px] text-slate-500 mt-1">' + current.activeCount + ' active × ₹' + current.rate + (posted ? ' · Posted snapshot' : ' · Estimate until posted') + '</div></div>',
+        '<div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm"><div class="text-xs font-semibold text-amber-700">Pending technician payment</div><div class="text-3xl font-black text-amber-700 mt-1">₹' + current.due.toLocaleString("en-IN") + '</div><div class="text-[11px] text-slate-500 mt-1">Paid: ₹' + current.paid.toLocaleString("en-IN") + '</div></div>',
+        '</div>',
+        '<div class="grid grid-cols-1 xl:grid-cols-2 gap-5">',
+        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"><h3 class="font-bold text-slate-900">Technician commission settings</h3>',
+        '<label class="block text-xs font-semibold text-slate-600">Technician / recipient name<input id="techCommissionName" maxlength="100" value="' + esc(name) + '" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"></label>',
+        '<label class="block text-xs font-semibold text-slate-600">Monthly commission per active customer (₹)<input id="techCommissionRate" type="number" min="0" max="100000" step="0.01" value="' + rate + '" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"></label>',
+        '<button type="button" onclick="saveTechnicianCommissionSettings()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold">Save Technician Settings</button>',
+        '<p class="text-[11px] text-slate-500">Rate change sirf un months par apply hoga jinka commission abhi post nahi hua. Posted months ka snapshot change nahi hoga.</p></div>',
+        '<div class="bg-white p-5 rounded-2xl border border-cyan-200 shadow-sm space-y-3"><h3 class="font-bold text-slate-900">Current month commission</h3>',
+        '<div class="text-sm text-slate-600">' + esc(technicianPeriodLabel(currentPeriod)) + ' · ' + current.activeCount + ' active customers × ₹' + current.rate + '</div>',
+        (posted
+          ? '<div class="rounded-xl bg-emerald-50 text-emerald-800 px-3 py-2 text-sm font-semibold">Commission already posted: ₹' + current.total.toLocaleString("en-IN") + '. This month cannot be posted twice.</div>'
+          : '<div class="rounded-xl bg-cyan-50 text-cyan-900 px-3 py-2 text-sm">Unposted estimate: ₹' + current.total.toLocaleString("en-IN") + '. Posting creates this month\'s one-time expense snapshot.</div>'),
+        '<button type="button" onclick="postTechnicianCommission()" ' + (posted || !current.activeCount || current.total <= 0 ? "disabled" : "") + ' class="px-4 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 disabled:opacity-40 text-white text-sm font-bold">Post ' + esc(technicianPeriodLabel(currentPeriod)) + ' Commission</button>',
+        '<p class="text-[11px] text-slate-500">Commission profit mein post hote hi expense count hota hai. Payment entry sirf outstanding due ko kam karegi; profit ko dobara reduce nahi karegi.</p></div>',
+        '</div>',
+        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"><h3 class="font-bold text-slate-900">Record technician payment</h3>',
+        (payOptions
+          ? '<form id="techCommissionPaymentForm" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">'
+            + '<label class="block text-xs font-semibold text-slate-600">Commission month<select id="techCommissionPayMonth" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm">' + payOptions + '</select></label>'
+            + '<label class="block text-xs font-semibold text-slate-600">Paid amount (₹)<input id="techCommissionPayAmount" type="number" min="0.01" step="0.01" required class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" placeholder="Amount paid"></label>'
+            + '<label class="block text-xs font-semibold text-slate-600">Payment date<input id="techCommissionPayDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="' + today.slice(8,10) + '/' + today.slice(5,7) + '/' + today.slice(0,4) + '" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"></label>'
+            + '<label class="block text-xs font-semibold text-slate-600">Note (optional)<input id="techCommissionPayNote" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" placeholder="Cash / UPI / Bank"></label>'
+            + '<div class="sm:col-span-2 xl:col-span-4"><button class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Record Payment</button></div></form>'
+          : '<p class="text-sm text-slate-500">Payment record karne ke liye pehle current month commission post karein.</p>'),
+        '</div>',
+        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><div class="flex items-center justify-between gap-3 mb-3"><h3 class="font-bold text-slate-900">Technician commission ledger</h3><span class="text-xs text-slate-500">' + allRows.length + ' entries</span></div>',
+        '<div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Date</th><th class="p-3">Commission month</th><th class="p-3">Entry</th><th class="p-3">Calculation / Note</th><th class="p-3 text-right">Amount</th></tr></thead><tbody>' + historyRows + '</tbody></table></div></div>'
+      ].join("");
+
+      const paymentForm = document.getElementById("techCommissionPaymentForm");
+      if (paymentForm) paymentForm.addEventListener("submit", recordTechnicianPayment);
+    }
+    async function saveTechnicianCommissionSettings() {
+      if (!supabaseClient) return showToast("Admin Supabase session required hai.");
+      const name = document.getElementById("techCommissionName")?.value.trim() || "Technician";
+      const rate = Number(document.getElementById("techCommissionRate")?.value);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100000) return showToast("Commission rate 0 se 100000 ke beech valid amount hona chahiye.");
+      const { error } = await supabaseClient.from("technician_commission_settings").upsert({
+        id: "default", technician_name: name, rate_per_customer: rate, updated_at: new Date().toISOString()
+      });
+      if (error) return showToast("Technician settings save nahi hui: " + error.message);
+      await refreshAllData();
+      renderTechnicianCommission();
+      showToast("Technician commission settings save ho gayi.");
+    }
+    async function postTechnicianCommission() {
+      if (!supabaseClient) return showToast("Admin Supabase session required hai.");
+      const today = shanIndiaTodayISO();
+      const periodMonth = today.slice(0, 7) + "-01";
+      const already = technicianPeriodRows(periodMonth).find(r => r.entry_type === "commission");
+      if (already) return showToast("Is month ka Technician Commission pehle hi post ho chuka hai.");
+      const activeCount = shanActiveCustomerList().length;
+      const rate = shanTechnicianRate();
+      const amount = activeCount * rate;
+      if (!activeCount || amount <= 0) return showToast("Abhi koi active customer nahi ya commission rate 0 hai.");
+      const row = {
+        period_month: periodMonth, entry_type: "commission", active_customer_count: activeCount,
+        rate_per_customer: rate, amount: amount, entry_date: today,
+        note: technicianPeriodLabel(periodMonth) + " Technician Commission (" + activeCount + " active × ₹" + rate + ")"
+      };
+      const { error } = await supabaseClient.from("technician_commission_ledger").insert(row);
+      if (error) {
+        if (error.code === "23505") return showToast("Commission is month ke liye pehle hi post ho chuka hai. Refresh karke check karein.");
+        return showToast("Technician commission post nahi hua: " + error.message);
+      }
+      await refreshAllData();
+      renderTechnicianCommission();
+      showToast("Technician commission ₹" + amount.toLocaleString("en-IN") + " post ho gaya. Profit mein ek baar deduct hoga.");
+    }
+    async function recordTechnicianPayment(event) {
+      event.preventDefault();
+      if (!supabaseClient) return showToast("Admin Supabase session required hai.");
+      const periodMonth = document.getElementById("techCommissionPayMonth").value;
+      const summary = technicianPeriodSummary(periodMonth);
+      const amount = Number(document.getElementById("techCommissionPayAmount").value);
+      const paidDate = document.getElementById("techCommissionPayDate").value;
+      const note = document.getElementById("techCommissionPayNote").value.trim();
+      if (!summary.commission) return showToast("Is month ka commission pehle post karein.");
+      if (!Number.isFinite(amount) || amount <= 0) return showToast("Payment amount valid hona chahiye.");
+      if (amount > summary.due + 0.001) return showToast("Payment pending due se zyada nahi ho sakta.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(paidDate)) return showToast("Payment date DD/MM/YYYY format mein valid enter karein.");
+      const { error } = await supabaseClient.from("technician_commission_ledger").insert({
+        period_month: periodMonth, entry_type: "payment", amount: amount, entry_date: paidDate,
+        note: note || "Technician commission payment"
+      });
+      if (error) return showToast("Technician payment record nahi hua: " + error.message);
+      await refreshAllData();
+      renderTechnicianCommission();
+      showToast("Technician payment ₹" + amount.toLocaleString("en-IN") + " record ho gaya.");
+    }
+
     function switchTab(tabName) {
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.getElementById("tab-" + tabName).classList.remove("hidden");

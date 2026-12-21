@@ -76,7 +76,6 @@ body{background-color:#eef3fa}
 .pole{width:100%;max-width:34px;border-radius:999px 999px 6px 6px;transform-origin:bottom;animation:grow .9s cubic-bezier(.3,1.3,.5,1) both}@keyframes grow{from{transform:scaleY(0)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script id="shan-dmy-date-adapter">
 (function () {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
@@ -262,7 +261,7 @@ body{background-color:#eef3fa}
             <span>🧾</span> GST Invoice & Settings
           </button>
           <button data-tab="villages" onclick="switchTab('villages')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
-            <span>📍</span> Villages / OLT Codes
+            <span>📍</span> Villages / Areas
           </button>
           <button data-tab="agents" onclick="switchTab('agents')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80">
             <span>🧑‍💼</span> Agents & Commission
@@ -526,14 +525,8 @@ body{background-color:#eef3fa}
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">PPPoE ID * <span class="font-normal text-slate-400">(Manual entry · unique ID)</span></label>
-              <div class="relative mb-1.5">
-                <input id="custVillageSearch" oninput="vilPick()" onfocus="vilPick()" onblur="setTimeout(()=>document.getElementById('custVillageList').classList.add('hidden'),180)" autocomplete="off" placeholder="🔍 Village / area (optional)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs">
-                <input type="hidden" id="custVillage">
-                <div id="custVillageList" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg text-xs"></div>
-              </div>
               <div class="flex gap-2">
                 <input id="custPppoe" type="text" required maxlength="64" oninput="checkPppoe()" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Manually type PPPoE ID (e.g. 12345 or user@shan)" class="min-w-0 flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono" />
-                <button type="button" onclick="pppoeGenerate()" class="shrink-0 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold" title="Selected village ke liye optional ID suggestion">Suggest ID</button>
               </div>
               <div id="custPppoeMsg" class="mt-1 text-[11px] font-semibold text-slate-400">PPPoE ID manually type karein. Spaces allowed nahi; maximum 64 characters. Used ID dobara assign nahi hogi.</div>
             </div>
@@ -1152,32 +1145,26 @@ body{background-color:#eef3fa}
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
             <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full mb-1">Network Coverage</span>
-            <h2 class="text-xl font-extrabold text-slate-900">Villages &amp; OLT Codes</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Har gaon ka unique 5-letter code. PPPoE ID format: <b class="font-mono">SZ-PRTCK-001</b> (SZ - gaon code - serial)</p>
+            <h2 class="text-xl font-extrabold text-slate-900">Villages &amp; Areas</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Gaon aur area ka record manually add karein. PPPoE ID customer form mein separately manually type hoti hai.</p>
           </div>
           <button onclick="exportVillagesCsv()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">⬇️ Export CSV</button>
-          <button type="button" onclick="downloadSupabaseSetupSql()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">⚙️ Download Supabase SQL</button>
-          <button type="button" onclick="document.getElementById('vilXl1').click()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">📥 Import Excel</button><input id="vilXl1" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this)">
-          <button type="button" onclick="document.getElementById('vilXl2').click()" class="px-3.5 py-2 rounded-xl bg-white border-2 border-red-500 text-red-600 hover:bg-red-50 text-xs font-bold">🔄 Excel se poora refresh</button><input id="vilXl2" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="vilImport(this, true)">
+
         </div>
-        <div id="vilImportLog" class="hidden"></div>
         <div id="vilDbStatus" class="hidden p-4 rounded-2xl text-xs font-semibold border"></div>
         <div id="vilSetupWarn" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ Villages table nahi mili. Supabase SQL Editor me <b>shanzone_fix.sql</b> run karein, phir page refresh karein.</div>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">Total Villages</div><div id="vilKpiTotal" class="text-2xl font-black text-slate-900 mt-1 num">0</div></div>
           <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">Districts</div><div id="vilKpiDist" class="text-2xl font-black text-blue-700 mt-1 num">0</div><div id="vilKpiDistList" class="text-[11px] text-slate-500 mt-0.5"></div></div>
           <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">Hub mapped / Hindi naam</div><div id="vilKpiHub" class="text-2xl font-black text-cyan-600 mt-1 num">0</div></div>
-          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">Customers (code ke saath)</div><div id="vilKpiCust" class="text-2xl font-black text-emerald-600 mt-1 num">0</div></div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm"><div class="text-xs font-semibold text-slate-500">PIN / location details entered</div><div id="vilKpiCust" class="text-2xl font-black text-emerald-600 mt-1 num">0</div></div>
         </div>
                 <form id="vilForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
-          <div class="flex items-center justify-between"><h3 id="vilFormTitle" class="font-bold text-sm text-slate-900">➕ Naya Village / OLT Code jodein</h3>
+          <div class="flex items-center justify-between"><h3 id="vilFormTitle" class="font-bold text-sm text-slate-900">➕ Add Village / Area Manually</h3>
             <button type="button" id="vilCancel" onclick="vilResetForm()" class="hidden px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer">Cancel edit</button></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div><label class="block font-semibold text-slate-600 mb-1">Village (English) *</label><input id="vilNameEn" required oninput="vilSuggest()" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="e.g. Partawal Chowk"></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">गांव (हिंदी)</label><input id="vilNameHi" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="परतावल चौक"></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">5-Letter OLT Code *</label>
-              <input id="vilCode" required maxlength="5" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,''); vilCheckCode()" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold tracking-widest uppercase" placeholder="PRTCK">
-              <div id="vilCodeMsg" class="mt-1 text-[11px] font-semibold text-slate-400">Sirf A–Z, exactly 5 letters</div></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Village / Area Name *</label><input id="vilNameEn" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="e.g. Partawal Chowk"></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">गांव का नाम (हिंदी)</label><input id="vilNameHi" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="परतावल चौक"></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Hub Zone</label><input id="vilHub" list="vilHubList" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Hub 1 - Partawal"><datalist id="vilHubList"><option value="Hub 1 - Partawal"><option value="Hub 2 - Kaptanganj"></datalist></div>
             <div><label class="block font-semibold text-slate-600 mb-1">District</label><input id="vilDistrict" list="vilDistList" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Maharajganj"><datalist id="vilDistList"><option value="Maharajganj"><option value="Kushinagar"><option value="Gorakhpur"></datalist></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Direction</label><input id="vilDir" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="North / NE"></div>
@@ -1190,12 +1177,12 @@ body{background-color:#eef3fa}
         </form>
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center gap-2">
-            <input id="vilSearch" oninput="vilLimit=100;renderVillages()" placeholder="🔍 Code / gaon / हिंदी naam khojein" class="flex-1 min-w-[200px] px-3 py-2 border border-slate-300 rounded-xl text-xs">
+            <input id="vilSearch" oninput="vilLimit=100;renderVillages()" placeholder="🔍 Gaon / area / Hindi naam khojein" class="flex-1 min-w-[200px] px-3 py-2 border border-slate-300 rounded-xl text-xs">
             <select id="vilDistFilter" onchange="vilLimit=100;renderVillages()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"><option value="">Saare District</option></select>
             <select id="vilHubFilter" onchange="vilLimit=100;renderVillages()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"><option value="">Saare Hub</option></select>
           </div>
           <div class="overflow-x-auto"><table class="w-full text-xs text-left">
-            <thead><tr class="bg-slate-50 text-slate-600 uppercase text-[11px]"><th class="py-2.5 px-3">Code</th><th class="py-2.5 px-3">Village</th><th class="py-2.5 px-3">District / Hub</th><th class="py-2.5 px-3">PIN</th><th class="py-2.5 px-3">Tehsil</th><th class="py-2.5 px-3">Customers</th><th class="py-2.5 px-3">Next PPPoE ID</th><th class="py-2.5 px-3">Action</th></tr></thead>
+            <thead><tr class="bg-slate-50 text-slate-600 uppercase text-[11px]"><th class="py-2.5 px-3">Village / Area</th><th class="py-2.5 px-3">District / Hub</th><th class="py-2.5 px-3">PIN</th><th class="py-2.5 px-3">Tehsil</th><th class="py-2.5 px-3">Direction</th><th class="py-2.5 px-3">Action</th></tr></thead>
             <tbody id="vilBody" class="divide-y divide-slate-100"></tbody></table></div>
           <div id="vilMoreBox" class="text-center text-xs text-slate-500 pt-1"></div>
         </div>
@@ -4425,7 +4412,7 @@ commit;
       renderDevices();
       renderComplaints();
       renderAccounts();
-      try { fillPppoeVillageSelect(); checkPppoe(); } catch (e) { console.error(e); }
+      try { checkPppoe(); } catch (e) { console.error(e); }
       renderSavedInvoices();
       buildInvoiceFromInputs();
       renderSmsCustomerChecklist();
@@ -4903,56 +4890,37 @@ commit;
       updateTowerParentOptions("new");
     }
 
-    // ================= VILLAGES / OLT CODES + PPPOE GUARD =================
-    const PPPOE_RE = /^SZ-([A-Z]{5})-(\d{3,6})$/;
+    // ================= MANUAL VILLAGE / AREA MASTER =================
     let vilEditId = null, vilLimit = 100;
-    // Villages are large (7k+). Load lazily once per session, with parallel pages.
+
+    function vilPin(v) {
+      if (v && v.pin) return v.pin;
+      const match = String((v && v.pin_tehsil) || "").match(/^\s*(\d{6})\b/);
+      return match ? match[1] : "";
+    }
+    function vilTeh(v) {
+      if (v && v.tehsil) return v.tehsil;
+      return String((v && v.pin_tehsil) || "").replace(/^\s*\d{6}\s*\/?\s*/, "").replace(/\s*tehsil\s*$/i, "").trim();
+    }
+
     async function loadAllVillages(options = {}) {
       if (window.__villagesLoaded && !options.force) return state.villages;
       if (window.__villagesLoadingPromise && !options.force) return window.__villagesLoadingPromise;
-
       const loader = (async () => {
-        const pageSize = 1000;
-        const first = await supabaseClient.from("villages")
-          .select("*", { count: "exact" })
-          .order("district", { ascending: true })
+        const result = await supabaseClient.from("villages")
+          .select("*")
           .order("name_en", { ascending: true })
-          .order("olt_code", { ascending: true })
-          .range(0, pageSize - 1);
-        if (first.error) throw new Error("Villages table read nahi ho paayi: " + first.error.message);
-
-        const firstPage = first.data || [];
-        const total = Number.isFinite(first.count) ? first.count : firstPage.length;
-        const pageCount = Math.max(1, Math.ceil(total / pageSize));
-        const pageRequests = [];
-        for (let page = 1; page < pageCount; page++) {
-          const from = page * pageSize;
-          pageRequests.push(
-            supabaseClient.from("villages")
-              .select("*")
-              .order("district", { ascending: true })
-              .order("name_en", { ascending: true })
-              .order("olt_code", { ascending: true })
-              .range(from, from + pageSize - 1)
-          );
-        }
-
-        const pageResults = await Promise.all(pageRequests);
-        const failed = pageResults.find(result => result.error);
-        if (failed) throw new Error("Villages ke remaining records load nahi hue: " + failed.error.message);
-
-        const all = firstPage.concat(...pageResults.map(result => result.data || []));
-        state.villages = all;
+          .range(0, 999);
+        if (result.error) throw new Error("Village records load nahi hue: " + result.error.message);
+        state.villages = result.data || [];
         window.__villagesLoaded = true;
         window.__villagesMissing = false;
         window.__villagesLoadError = "";
-        return all;
+        return state.villages;
       })();
-
       window.__villagesLoadingPromise = loader;
-      try {
-        return await loader;
-      } catch (error) {
+      try { return await loader; }
+      catch (error) {
         window.__villagesLoaded = false;
         window.__villagesMissing = true;
         window.__villagesLoadError = error && error.message ? error.message : String(error);
@@ -4971,7 +4939,7 @@ commit;
       }
       if (renderAfterLoad) {
         const body = document.getElementById("vilBody");
-        if (body) body.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-500"><span class="inline-block animate-spin mr-2">◌</span> Villages load ho rahe hain…</td></tr>';
+        if (body) body.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Village list load ho rahi hai…</td></tr>';
       }
       return loadAllVillages({ strict: true }).then(rows => {
         if (renderAfterLoad) renderVillages();
@@ -4983,66 +4951,27 @@ commit;
         return [];
       });
     }
-    function vilCountMap() {
-      const mp = {};
-      state.customers.forEach(c => { const x = String(c.pppoe_username || "").toUpperCase().match(/^SZ-([A-Z]{5})-\d+/); if (x) mp[x[1]] = (mp[x[1]] || 0) + 1; });
-      return mp;
-    }
-    function villageByCode(code) { return state.villages.find(v => v.olt_code === code); }
-    function villageCustCount(v) { return vilCountMap()[v.olt_code] || 0; }
-    function villageNextSerial(v) {
-      let mx = Number(v.last_serial || 0); const p = `SZ-${v.olt_code}-`;
-      state.customers.forEach(c => { const u = String(c.pppoe_username || "").toUpperCase(); if (u.startsWith(p)) { const n = parseInt(u.slice(p.length), 10); if (n > mx) mx = n; } });
-      return mx + 1;
-    }
-    function nextPppoeId(v) {
-      let n = villageNextSerial(v), id;
-      do { id = `SZ-${v.olt_code}-${String(n).padStart(3, "0")}`; n++; } while (findPppoeOwner(id));
-      return id;
-    }
+
     function findPppoeOwner(id, excludeId) {
-      const k = String(id || "").trim().toLowerCase(); if (!k) return null;
-      return state.customers.find(c => String(c.pppoe_username || "").trim().toLowerCase() === k && String(c.id) !== String(excludeId || "")) || null;
+      const key = String(id || "").trim().toLowerCase();
+      if (!key) return null;
+      return state.customers.find(customer =>
+        String(customer.pppoe_username || "").trim().toLowerCase() === key &&
+        String(customer.id) !== String(excludeId || "")
+      ) || null;
     }
-    function fillPppoeVillageSelect() {}
-    function vilPick() {
-      const input = document.getElementById("custVillageSearch");
-      const q = input.value.trim().toLowerCase(), box = document.getElementById("custVillageList");
-      document.getElementById("custVillage").value = "";
-      if (!q) { box.classList.add("hidden"); return; }
-      if (!window.__villagesLoaded) {
-        box.innerHTML = '<div class="px-3 py-2 text-slate-500">Village list pehli baar load ho rahi hai…</div>';
-        box.classList.remove("hidden");
-        if (!window.__villageSearchPending) {
-          window.__villageSearchPending = true;
-          ensureVillagesLoaded(false).finally(() => {
-            window.__villageSearchPending = false;
-            if (window.__villagesLoaded && document.activeElement === input) vilPick();
-            else if (!window.__villagesLoaded) box.innerHTML = '<div class="px-3 py-2 text-red-600">Village list load nahi hui. Network check karke dobara try karein.</div>';
-          });
-        }
-        return;
-      }
-      const hits = state.villages.filter(v => (v.olt_code || "").toLowerCase().startsWith(q) || (v.name_en || "").toLowerCase().includes(q) || (v.name_hi || "").includes(q)).slice(0, 15);
-      box.innerHTML = hits.length ? hits.map(v => `<div class="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100" onmousedown="vilChoose('${v.olt_code}')"><b class="font-mono text-blue-700">${esc(v.olt_code)}</b> — ${esc(v.name_en)} ${v.name_hi ? "(" + esc(v.name_hi) + ")" : ""}<div class="text-[10px] text-slate-500">${esc(v.district || "")}${v.pin_tehsil ? " · " + esc(v.pin_tehsil) : ""}</div></div>`).join("") : '<div class="px-3 py-2 text-slate-400">Koi gaon nahi mila — Villages tab me jodein</div>';
-      box.classList.remove("hidden");
-    }
-    function vilChoose(code) {
-      const v = villageByCode(code); if (!v) return;
-      document.getElementById("custVillage").value = code;
-      document.getElementById("custVillageSearch").value = v.olt_code + " — " + v.name_en;
-      document.getElementById("custVillageList").classList.add("hidden");
-      checkPppoe();
-    }
-    let pppoeCheckSequence = 0;
-    let pppoeCheckTimer = null;
+
     function pppoeInputMessage(cls, message, input, status) {
       if (!input) return;
       const msg = document.getElementById("custPppoeMsg");
-      if (msg) { msg.className = "mt-1 text-[11px] font-semibold " + cls; msg.textContent = message; }
+      if (msg) {
+        msg.className = "mt-1 text-[11px] font-semibold " + cls;
+        msg.textContent = message;
+      }
       input.classList.toggle("border-red-500", status === "bad");
       input.classList.toggle("border-emerald-500", status === "ok");
     }
+
     async function validatePppoeForSave(rawValue, excludeCustomerId) {
       const value = String(rawValue || "").trim();
       if (!value) return { ok: false, message: "PPPoE ID required hai. ID manually type karein." };
@@ -5073,172 +5002,178 @@ commit;
         return { ok: false, message: "PPPoE duplicate verification fail hui: " + (error && error.message ? error.message : String(error)) };
       }
     }
+
+    let pppoeCheckSequence = 0;
+    let pppoeCheckTimer = null;
     function checkPppoe(excludeCustomerId) {
-      const inp = document.getElementById("custPppoe"); if (!inp) return;
-      const value = inp.value.trim();
-      const seq = ++pppoeCheckSequence;
+      const input = document.getElementById("custPppoe");
+      if (!input) return;
+      const value = input.value.trim();
+      const sequence = ++pppoeCheckSequence;
       if (pppoeCheckTimer) clearTimeout(pppoeCheckTimer);
-      if (!value) return pppoeInputMessage("text-slate-400", "PPPoE ID manually type karein. Spaces allowed nahi; maximum 64 characters.", inp, "");
-      if (!/^[\x21-\x7E]{1,64}$/.test(value)) return pppoeInputMessage("text-red-600", "❌ 1–64 printable characters use karein; spaces allowed nahi hain.", inp, "bad");
+      if (!value) return pppoeInputMessage("text-slate-400", "PPPoE ID manually type karein. Spaces allowed nahi; maximum 64 characters.", input, "");
+      if (!/^[\x21-\x7E]{1,64}$/.test(value)) return pppoeInputMessage("text-red-600", "❌ 1–64 printable characters use karein; spaces allowed nahi hain.", input, "bad");
       const localOwner = findPppoeOwner(value, excludeCustomerId);
-      if (localOwner) return pppoeInputMessage("text-red-600", "❌ Duplicate! " + localOwner.name + " ke paas ye ID hai.", inp, "bad");
-      pppoeInputMessage("text-slate-500", "Database mein uniqueness check ho rahi hai…", inp, "");
+      if (localOwner) return pppoeInputMessage("text-red-600", "❌ Duplicate! " + localOwner.name + " ke paas ye ID hai.", input, "bad");
+      pppoeInputMessage("text-slate-500", "Database mein uniqueness check ho rahi hai…", input, "");
       pppoeCheckTimer = setTimeout(async () => {
         const result = await validatePppoeForSave(value, excludeCustomerId);
-        if (seq !== pppoeCheckSequence || inp.value.trim() !== value) return;
-        if (result.ok) pppoeInputMessage("text-emerald-600", "✅ Available — database mein bhi unique hai.", inp, "ok");
-        else pppoeInputMessage("text-red-600", result.message, inp, "bad");
-      }, 350);
+        if (sequence !== pppoeCheckSequence || input.value.trim() !== value) return;
+        if (result.ok) pppoeInputMessage("text-emerald-600", "✅ Available — database mein bhi unique hai.", input, "ok");
+        else pppoeInputMessage("text-red-600", result.message, input, "bad");
+      }, 250);
     }
-    async function pppoeGenerate() {
-      const v = villageByCode(document.getElementById("custVillage").value);
-      if (!v) return showToast("Optional Suggest ID ke liye pehle village select karein. Manual ID bina village ke bhi daal sakte hain.");
-      const input = document.getElementById("custPppoe");
-      let serial = villageNextSerial(v);
-      for (let attempt = 0; attempt < 1000; attempt++, serial++) {
-        const candidate = "SZ-" + v.olt_code + "-" + String(serial).padStart(3, "0");
-        const result = await validatePppoeForSave(candidate);
-        if (result.ok) {
-          input.value = result.value;
-          checkPppoe();
-          return showToast("Unique ID suggestion field mein bhar di gayi. Save se pehle aap ise edit bhi kar sakte hain.");
-        }
-        if (!result.duplicate) return showToast(result.message);
-      }
-      showToast("Is village ke liye free suggestion nahi mili. PPPoE ID manually type karein.");
-    }
-    function vilSuggest() {
-      if (vilEditId) return;
-      const codeEl = document.getElementById("vilCode"); if (codeEl.dataset.touched === "1") return;
-      const w = document.getElementById("vilNameEn").value.toUpperCase().replace(/[^A-Z]/g, "");
-      if (!w) { codeEl.value = ""; return vilCheckCode(); }
-      const taken = new Set(state.villages.map(v => v.olt_code));
-      let c = w[0]; const rest = w.slice(1);
-      for (const ch of rest) if (c.length < 5 && !"AEIOU".includes(ch)) c += ch;
-      for (const ch of rest) if (c.length < 5 && !c.includes(ch)) c += ch;
-      c = c.padEnd(5, "X").slice(0, 5);
-      if (taken.has(c)) for (const t of "ABCDEFGHJKLMNPRSTVWXYZ") { if (!taken.has(c.slice(0, 4) + t)) { c = c.slice(0, 4) + t; break; } }
-      codeEl.value = c; vilCheckCode();
-    }
-    function vilCheckCode() {
-      const el = document.getElementById("vilCode"), msg = document.getElementById("vilCodeMsg"), code = el.value;
-      const set = (cls, t) => { msg.className = "mt-1 text-[11px] font-semibold " + cls; msg.textContent = t; };
-      if (code.length < 5) return set("text-slate-400", `${code.length}/5 letters — sirf A–Z`);
-      const o = state.villages.find(v => v.olt_code === code && v.id !== vilEditId);
-      if (o) return set("text-red-600", `❌ Duplicate! "${code}" pehle se ${o.name_en} (${o.district || "—"}) ke liye hai`);
-      set("text-emerald-600", "✅ Code available");
-    }
-    document.addEventListener("input", (e) => { if (e.target && e.target.id === "vilCode") e.target.dataset.touched = "1"; });
-    function vilLoadMore() {
-      const before = vilLimit;
-      vilLimit += 200;
-      renderVillages();
-      showToast(`Village list me ${Math.max(0, Math.min(200, state.villages.length - before))} aur records dikhaye gaye.`);
-    }
+
     function vilResetForm() {
-      vilEditId = null; document.getElementById("vilForm").reset(); document.getElementById("vilCode").dataset.touched = "";
-      document.getElementById("vilCode").disabled = false;
-      document.getElementById("vilFormTitle").textContent = "➕ Naya Village / OLT Code jodein";
-      document.getElementById("vilSaveBtn").textContent = "Save Village"; document.getElementById("vilCancel").classList.add("hidden"); vilCheckCode();
+      vilEditId = null;
+      document.getElementById("vilForm").reset();
+      document.getElementById("vilFormTitle").textContent = "➕ Add Village / Area Manually";
+      document.getElementById("vilSaveBtn").textContent = "Save Village";
+      document.getElementById("vilCancel").classList.add("hidden");
     }
+
     function vilEdit(id) {
-      const v = state.villages.find(x => x.id === id); if (!v) return;
-      vilEditId = id; const S = (i, val) => document.getElementById(i).value = val ?? "";
-      S("vilNameEn", v.name_en); S("vilNameHi", v.name_hi); S("vilCode", v.olt_code); S("vilHub", v.hub_zone); S("vilDistrict", v.district); S("vilDir", v.direction); S("vilDist", v.distance_km); S("vilPin", vilPin(v)); S("vilTehsil", vilTeh(v));
-      document.getElementById("vilOverlap").checked = !!v.overlap;
-      const used = Number(v.last_serial || 0) > 0 || villageCustCount(v) > 0;
-      document.getElementById("vilCode").disabled = used;
-      document.getElementById("vilFormTitle").textContent = `✏️ Edit: ${v.olt_code}${used ? " (code lock — customers use kar rahe hain)" : ""}`;
-      document.getElementById("vilSaveBtn").textContent = "Update Village"; document.getElementById("vilCancel").classList.remove("hidden");
+      const village = state.villages.find(item => item.id === id);
+      if (!village) return;
+      vilEditId = id;
+      const setValue = (inputId, value) => { document.getElementById(inputId).value = value == null ? "" : value; };
+      setValue("vilNameEn", village.name_en);
+      setValue("vilNameHi", village.name_hi);
+      setValue("vilHub", village.hub_zone);
+      setValue("vilDistrict", village.district);
+      setValue("vilDir", village.direction);
+      setValue("vilDist", village.distance_km);
+      setValue("vilPin", vilPin(village));
+      setValue("vilTehsil", vilTeh(village));
+      document.getElementById("vilOverlap").checked = !!village.overlap;
+      document.getElementById("vilFormTitle").textContent = "✏️ Edit Village / Area";
+      document.getElementById("vilSaveBtn").textContent = "Update Village";
+      document.getElementById("vilCancel").classList.remove("hidden");
       document.getElementById("vilForm").scrollIntoView({ behavior: "smooth", block: "center" });
     }
-    document.getElementById("vilForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
+
+    document.getElementById("vilForm").addEventListener("submit", async event => {
+      event.preventDefault();
       if (!supabaseClient) return showToast("Supabase connect nahi hai.");
-      const code = document.getElementById("vilCode").value.trim().toUpperCase();
-      if (!/^[A-Z]{5}$/.test(code)) return showToast("OLT code exactly 5 letters (A–Z) ka hona chahiye.");
-      if (state.villages.some(v => v.olt_code === code && v.id !== vilEditId)) return showToast(`❌ Code ${code} pehle se use me hai.`);
-      const g = (i) => document.getElementById(i).value.trim();
-      const payload = { name_en: g("vilNameEn"), name_hi: g("vilNameHi") || null, hub_zone: g("vilHub") || null, district: g("vilDistrict") || null, direction: g("vilDir") || null, pin: g("vilPin") || null, tehsil: g("vilTehsil") || null, pin_tehsil: [g("vilPin"), g("vilTehsil")].filter(Boolean).join(" / ") || null,
-        distance_km: g("vilDist") === "" ? null : Number(g("vilDist")), overlap: document.getElementById("vilOverlap").checked };
-      let res;
-      if (vilEditId) { if (!document.getElementById("vilCode").disabled) payload.olt_code = code; res = await supabaseClient.from("villages").update(payload).eq("id", vilEditId); }
-      else res = await supabaseClient.from("villages").insert([{ ...payload, olt_code: code }]);
-      if (res.error) return showToast(/pin|tehsil/i.test(res.error.message) ? "Pehle shanzone_deep_fix.sql run karein (Villages table/columns/permissions)." : res.error.message);
-      showToast(vilEditId ? "Village update ho gaya." : `Village ${code} save ho gaya.`);
+      const value = id => document.getElementById(id).value.trim();
+      const name = value("vilNameEn");
+      const district = value("vilDistrict");
+      if (!name) return showToast("Village / area name required hai.");
+      const duplicate = state.villages.find(village =>
+        village.id !== vilEditId &&
+        String(village.name_en || "").trim().toLowerCase() === name.toLowerCase() &&
+        String(village.district || "").trim().toLowerCase() === district.toLowerCase()
+      );
+      if (duplicate) return showToast("❌ Ye village is district mein pehle se added hai.");
+      const payload = {
+        olt_code: null,
+        name_en: name,
+        name_hi: value("vilNameHi") || null,
+        hub_zone: value("vilHub") || null,
+        district: district || null,
+        direction: value("vilDir") || null,
+        distance_km: value("vilDist") === "" ? null : Number(value("vilDist")),
+        pin: value("vilPin") || null,
+        tehsil: value("vilTehsil") || null,
+        pin_tehsil: [value("vilPin"), value("vilTehsil")].filter(Boolean).join(" / ") || null,
+        overlap: document.getElementById("vilOverlap").checked
+      };
+      const result = vilEditId
+        ? await supabaseClient.from("villages").update(payload).eq("id", vilEditId)
+        : await supabaseClient.from("villages").insert([payload]);
+      if (result.error) return showToast(result.error.message.includes("villages_name_district_unique")
+        ? "❌ Ye village is district mein pehle se maujood hai."
+        : "Village save nahi hua: " + result.error.message);
+      showToast(vilEditId ? "Village update ho gaya." : "Village manually add ho gaya.");
       vilResetForm();
       window.__villagesLoaded = false;
       await loadAllVillages({ strict: true, force: true });
-      await refreshAllData();
-      if (!document.getElementById("tab-villages").classList.contains("hidden")) renderVillages();
+      renderVillages();
     });
+
     async function vilDelete(id) {
-      const v = state.villages.find(x => x.id === id); if (!v) return;
-      const n = villageCustCount(v);
-      const ask = `⚠️ WARNING\n\n${v.olt_code} — ${v.name_en} (${v.district || "—"}) delete hoga.\n` + (n ? `\nIs code ke ${n} customers hain. Customers delete nahi honge, par Villages list me ye gaon nahi dikhega.\n` : "") + `\nPPPoE ID ki purani history surakshit rehti hai: delete ke baad bhi koi purani ID dobara nahi milegi.\n\nKya aap sure hain?`;
-      if (!await appConfirm(ask, { title: 'Are you sure?', confirmText: 'Confirm', danger: true })) { showToast('Village delete cancelled.'); return; }
-      const { data, error } = await supabaseClient.from("villages").delete().eq("id", id).select("id");
-      if (error) return showToast('Village delete nahi hua: ' + error.message);
-      if (!data || !data.length) return showToast('Village delete nahi hua: Supabase DELETE permission / RLS policy check karein.');
-      showToast("✅ Village delete ho gaya.");
-      window.__villagesLoaded = false;
-      await loadAllVillages({ strict: true, force: true });
-      await refreshAllData();
-      if (!document.getElementById("tab-villages").classList.contains("hidden")) renderVillages();
+      const village = state.villages.find(item => item.id === id);
+      if (!village) return;
+      if (!await appConfirm(
+        village.name_en + " (" + (village.district || "—") + ") village entry delete hogi. Customer records aur PPPoE IDs delete nahi honge.",
+        { title: "Delete village entry", confirmText: "Delete", danger: true }
+      )) return;
+      const result = await supabaseClient.from("villages").delete().eq("id", id).select("id");
+      if (result.error) return showToast("Village delete nahi hua: " + result.error.message);
+      state.villages = state.villages.filter(item => item.id !== id);
+      renderVillages();
+      showToast("Village entry delete ho gayi.");
     }
-    function vilCopyNext(code) { const v = villageByCode(code); if (!v) return; const id = nextPppoeId(v); (navigator.clipboard ? navigator.clipboard.writeText(id) : Promise.reject()).then(() => showToast(`Copy ho gaya: ${id}`)).catch(() => showToast(id)); }
+
+    function vilLoadMore() {
+      vilLimit += 200;
+      renderVillages();
+    }
+
     function updateVillageDbStatus() {
       const box = document.getElementById("vilDbStatus");
       if (!box) return;
-      const loadError = window.__villagesLoadError || "";
+      const error = window.__villagesLoadError || "";
       box.className = "block p-4 rounded-2xl text-xs font-semibold border " +
-        (loadError ? "bg-red-50 border-red-200 text-red-800" : (state.villages.length ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-blue-50 border-blue-200 text-blue-900"));
-      if (loadError) {
-        box.textContent = "Supabase village database read nahi ho pa raha: " + loadError + " | shanzone_deep_fix.sql run karein, phir page refresh karein.";
-      } else if (state.villages.length) {
-        box.textContent = "✅ Supabase connected — " + state.villages.length.toLocaleString() + " village records load ho gaye.";
-      } else {
-        box.textContent = "Supabase villages table accessible hai, lekin is waqt 0 village records hain. Import Excel par click karke workbook select karein; normal import bina extra confirmation ke start hoga.";
-      }
+        (error ? "bg-red-50 border-red-200 text-red-800" : (state.villages.length ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-blue-50 border-blue-200 text-blue-900"));
+      box.textContent = error
+        ? "Supabase village list load nahi hui: " + error
+        : (state.villages.length
+          ? "✅ " + state.villages.length.toLocaleString() + " manually added village / area records."
+          : "Abhi koi village entry nahi hai. Neeche form se gaon manually add karein.");
     }
+
     function renderVillages() {
-      const body = document.getElementById("vilBody"); if (!body) return;
-      document.getElementById("vilSetupWarn").classList.toggle("hidden", !window.__villagesMissing);
+      const body = document.getElementById("vilBody");
+      if (!body) return;
+      document.getElementById("vilSetupWarn").classList.toggle("hidden", !!state.villages.length || !window.__villagesMissing);
       updateVillageDbStatus();
-      const fill = (id, arr, label) => { const el = document.getElementById(id), cur = el.value; el.innerHTML = `<option value="">${label}</option>` + arr.map(h => `<option>${esc(h)}</option>`).join(""); el.value = cur; };
-      const dists = [...new Set(state.villages.map(v => v.district).filter(Boolean))].sort();
+      const fill = (id, values, label) => {
+        const element = document.getElementById(id), current = element.value;
+        element.innerHTML = '<option value="">' + label + '</option>' +
+          values.map(value => '<option>' + esc(value) + '</option>').join("");
+        element.value = current;
+      };
+      const districts = [...new Set(state.villages.map(v => v.district).filter(Boolean))].sort();
       const hubs = [...new Set(state.villages.map(v => v.hub_zone).filter(Boolean))].sort();
-      fill("vilDistFilter", dists, "Saare District"); fill("vilHubFilter", hubs, "Saare Hub");
-      const df = document.getElementById("vilDistFilter").value, hf = document.getElementById("vilHubFilter").value;
-      const q = document.getElementById("vilSearch").value.trim().toLowerCase();
-      const list = state.villages.filter(v => (!df || v.district === df) && (!hf || v.hub_zone === hf) && (!q || [v.olt_code, v.name_en, v.name_hi, v.district, v.pin_tehsil, v.pin, v.tehsil].join(" ").toLowerCase().includes(q)));
-      const cm = vilCountMap(); const tot = Object.values(cm).reduce((a, b) => a + b, 0);
+      fill("vilDistFilter", districts, "All districts");
+      fill("vilHubFilter", hubs, "All hubs");
+      const districtFilter = document.getElementById("vilDistFilter").value;
+      const hubFilter = document.getElementById("vilHubFilter").value;
+      const query = document.getElementById("vilSearch").value.trim().toLowerCase();
+      const list = state.villages.filter(v =>
+        (!districtFilter || v.district === districtFilter) &&
+        (!hubFilter || v.hub_zone === hubFilter) &&
+        (!query || [v.name_en, v.name_hi, v.district, v.hub_zone, vilPin(v), vilTeh(v)].join(" ").toLowerCase().includes(query))
+      );
       document.getElementById("vilKpiTotal").textContent = state.villages.length.toLocaleString();
-      document.getElementById("vilKpiDist").textContent = dists.length;
-      document.getElementById("vilKpiDistList").textContent = dists.map(d => `${d}: ${state.villages.filter(v => v.district === d).length}`).join(" · ");
-      document.getElementById("vilKpiHub").textContent = `${state.villages.filter(v => v.hub_zone).length} / ${state.villages.filter(v => v.name_hi).length}`;
-      document.getElementById("vilKpiCust").textContent = tot;
+      document.getElementById("vilKpiDist").textContent = districts.length;
+      document.getElementById("vilKpiDistList").textContent = districts.map(d => d + ": " + state.villages.filter(v => v.district === d).length).join(" · ");
+      document.getElementById("vilKpiHub").textContent = state.villages.filter(v => v.hub_zone).length + " / " + state.villages.filter(v => v.name_hi).length;
+      document.getElementById("vilKpiCust").textContent = state.villages.filter(v => v.pin || v.pin_tehsil).length;
       const shown = list.slice(0, vilLimit);
-      body.innerHTML = shown.length ? shown.map(v => `<tr>
-        <td class="py-2.5 px-3"><span class="font-mono font-bold tracking-widest text-blue-700">${esc(v.olt_code)}</span></td>
-        <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${esc(v.name_en)}${v.overlap ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">Overlap</span>' : ""}</div><div class="text-slate-500">${esc(v.name_hi || "")}</div></td>
-        <td class="py-2.5 px-3"><div>${esc(v.district || "—")}</div><div class="text-slate-500">${esc(v.hub_zone || "")}</div></td>
-        <td class="py-2.5 px-3 text-slate-600 num">${esc(vilPin(v) || "—")}</td>
-        <td class="py-2.5 px-3 text-slate-600">${esc(vilTeh(v) || "—")}</td>
-        <td class="py-2.5 px-3 font-bold num">${cm[v.olt_code] || 0}</td>
-        <td class="py-2.5 px-3"><button onclick="vilCopyNext('${v.olt_code}')" title="Copy" class="font-mono text-emerald-700 hover:underline cursor-pointer">${esc(nextPppoeId(v))}</button></td>
-        <td class="py-2.5 px-3 whitespace-nowrap"><button onclick="vilEdit('${v.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer">Edit</button>
-          <button onclick="vilDelete('${v.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 font-medium cursor-pointer">🗑</button></td></tr>`).join("")
-        : `<tr><td colspan="8" class="py-6 text-center text-slate-400">Koi village nahi mila.</td></tr>`;
-      document.getElementById("vilMoreBox").innerHTML = list.length > vilLimit
-        ? `${shown.length} / ${list.length.toLocaleString()} dikh rahe hain &nbsp; <button onclick="vilLoadMore()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Aur dikhayein (+200)</button>`
-        : `${list.length.toLocaleString()} villages`;
+      body.innerHTML = shown.length ? shown.map(v =>
+        '<tr>' +
+          '<td class="py-2.5 px-3"><div class="font-bold text-slate-900">' + esc(v.name_en) + '</div><div class="text-slate-500">' + esc(v.name_hi || "") + '</div></td>' +
+          '<td class="py-2.5 px-3"><div>' + esc(v.district || "—") + '</div><div class="text-slate-500">' + esc(v.hub_zone || "") + '</div></td>' +
+          '<td class="py-2.5 px-3 text-slate-600">' + esc(vilPin(v) || "—") + '</td>' +
+          '<td class="py-2.5 px-3 text-slate-600">' + esc(vilTeh(v) || "—") + '</td>' +
+          '<td class="py-2.5 px-3 text-slate-600">' + esc(v.direction || "—") + '</td>' +
+          '<td class="py-2.5 px-3 whitespace-nowrap"><button onclick="vilEdit(\'' + v.id + '\')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium">Edit</button> ' +
+            '<button onclick="vilDelete(\'' + v.id + '\')" class="px-2.5 py-1 rounded-lg border border-slate-300 font-medium">Delete</button></td>' +
+        '</tr>'
+      ).join("") : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Abhi koi village manually add nahi hua.</td></tr>';
+      document.getElementById("vilMoreBox").textContent = list.length.toLocaleString() + " villages / areas";
     }
+
     function exportVillagesCsv() {
-      const cm = vilCountMap();
-      const rows = [["Code","Village","गांव","District","PIN","Tehsil","Hub","Customers","Next PPPoE ID"]].concat(state.villages.map(v => [v.olt_code, v.name_en, v.name_hi || "", v.district || "", vilPin(v), vilTeh(v), v.hub_zone || "", cm[v.olt_code] || 0, nextPppoeId(v)]));
-      const csv = "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "shan-zone-villages.csv"; a.click();
+      const rows = [["Village","Hindi Name","District","Hub","PIN","Tehsil","Direction","Distance (km)"]]
+        .concat(state.villages.map(v => [v.name_en, v.name_hi || "", v.district || "", v.hub_zone || "", vilPin(v), vilTeh(v), v.direction || "", v.distance_km || ""]));
+      const csv = "\ufeff" + rows.map(row => row.map(value => '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"').join(",")).join("\n");
+      const anchor = document.createElement("a");
+      anchor.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      anchor.download = "shan-zone-villages.csv";
+      anchor.click();
     }
     // ================= CUSTOMERS =================    // ================= CUSTOMERS =================
     document.getElementById("customerForm").addEventListener("submit", async (e) => {
@@ -7375,235 +7310,7 @@ const _sw3 = switchTab;
 switchTab = function (t) { _sw3(t); if (t === 'backup') BK.info(); };
 </script>
 
-<script>
-function vilPin(v) { if (v.pin) return v.pin; const m = String(v.pin_tehsil || '').match(/^\s*(\d{6})\b/); return m ? m[1] : ''; }
-function vilTeh(v) { if (v.tehsil) return v.tehsil; return String(v.pin_tehsil || '').replace(/^\s*\d{6}\s*\/?\s*/, '').replace(/\s*tehsil\s*$/i, '').trim(); }
-async function vilImport(inp, replace) {
-  const file = inp.files && inp.files[0];
-  inp.value = '';
-  if (!file) return;
-  const log = document.getElementById('vilImportLog');
-  const say = (message, bad = false) => {
-    if (!log) { if (typeof showToast === 'function') showToast(message); else console.error(message); return; }
-    log.className = 'block max-h-96 overflow-auto p-4 rounded-2xl text-xs font-semibold whitespace-pre-line border ' +
-      (bad ? 'bg-red-50 border-red-200 text-red-800' : 'bg-blue-50 border-blue-200 text-blue-900');
-    log.textContent = message;
-    log.scrollIntoView?.({ block: 'nearest' });
-  };
-  const clean = value => String(value ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
-  const normHeader = value => clean(value).toLowerCase().replace(/[._-]/g, ' ').replace(/\s+/g, ' ').trim();
-  const normKey = (name, district) => (clean(name) + '|' + clean(district)).toLowerCase();
-  const valueAt = (row, index) => index < 0 ? '' : clean(row[index]);
-  const normalizeCode = value => {
-    const raw = clean(value).toUpperCase();
-    const full = raw.match(/(?:^|\b)SZ[-\s]*([A-Z]{5})[-\s]*\d{1,6}(?:\b|$)/);
-    if (full) return full[1];
-    const exact = raw.match(/^([A-Z]{5})$/);
-    if (exact) return exact[1];
-    return '';
-  };
-  const errText = error => [error?.message, error?.details, error?.hint, error?.code ? 'Code: ' + error.code : '']
-    .filter(Boolean).join('\n');
 
-  say('📄 File mili: ' + file.name + '\nExcel file padh raha hoon...');
-  if (!window.XLSX) return say('❌ Excel reader load nahi hua. Internet connection check karke Ctrl+F5 karein.', true);
-  if (!supabaseClient) return say('❌ Supabase session nahi mili. Dobara admin login karein.', true);
-
-  const importButtons = [...document.querySelectorAll('button[onclick*="vilXl1"],button[onclick*="vilXl2"]')];
-  importButtons.forEach(button => { button.disabled = true; button.classList.add('opacity-50'); });
-  let removed = 0;
-  try {
-    say('Supabase connection, villages table aur read permission check ho rahi hain...');
-    const probe = await supabaseClient.from('villages').select('id,olt_code').limit(1);
-    if (probe.error) {
-      throw new Error('Supabase villages table/read permission error:\n' + errText(probe.error) +
-        '\n\nSupabase Dashboard → SQL Editor me downloaded shanzone_deep_fix.sql poora run karein.');
-    }
-    const current = await loadAllVillages({ strict: true });
-    state.villages = current;
-
-    const workbook = /\.csv$/i.test(file.name)
-      ? XLSX.read(await file.text(), { type: 'string', raw: true })
-      : XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    const sheetNames = workbook.SheetNames || [];
-    if (!sheetNames.length) throw new Error('Workbook me koi readable worksheet nahi mili.');
-    const masterSheet = sheetNames.find(name => normHeader(name).replace(/ /g, '_') === 'all_villages_olt');
-    // Prefer the consolidated master sheet. District worksheets are copies of it.
-    const sheets = masterSheet ? [masterSheet] : sheetNames;
-    const parsed = new Map();
-    const conflicts = [];
-    const missingCodeRows = [];
-    const sheetWarnings = [];
-    let sourceRows = 0, duplicateRows = 0, headerFound = false;
-
-    const isEnglishVillageHeader = raw => {
-      const h = normHeader(raw);
-      if (/hindi|हिन्दी|हिंदी|देवनागरी/.test(h)) return false;
-      return /^(village name|village|name|name en|name english|village name english|gram name|gaon name)$/.test(h) ||
-        (/village/.test(h) && !/code|count|s no|serial/.test(h));
-    };
-    const isLikelyHeaderRow = row => row.some(isEnglishVillageHeader) &&
-      row.some(cell => /district|distt|dist\b|जिला|ज़िला/i.test(normHeader(cell))) &&
-      row.some(cell => /5\s*letter|olt\s*code|village\s*code|^code$/i.test(normHeader(cell)));
-
-    for (const sheetName of sheets) {
-      const worksheet = workbook.Sheets[sheetName];
-      if (!worksheet) continue;
-      const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', raw: false });
-      const headerIndex = rows.slice(0, 60).findIndex(isLikelyHeaderRow);
-      if (headerIndex < 0) {
-        sheetWarnings.push(sheetName + ': recognized Village Name + District + OLT Code header nahi mila');
-        continue;
-      }
-      headerFound = true;
-      const headers = rows[headerIndex].map(normHeader);
-      const findColumn = (test, exclude) => headers.findIndex(h => test.test(h) && !(exclude && exclude.test(h)));
-      const col = {
-        name: headers.findIndex((h, i) => isEnglishVillageHeader(rows[headerIndex][i])),
-        district: findColumn(/^(district|distt?|dist|zila|jila|जिला|ज़िला)( name)?$/i),
-        tehsil: findColumn(/^(tehsil|tahsil|tehsil name|tahsil name)$/i),
-        pin: findColumn(/^pin( no| number| code)?$/i),
-        code5: findColumn(/^5\s*letter( code)?$/i),
-        olt: findColumn(/^(olt code|village code|code)$/i, /pin/i),
-        hindi: findColumn(/^(village name hindi|hindi name|name hi|हिंदी नाम|हिन्दी नाम)$/i)
-      };
-      if (col.name < 0 || (col.code5 < 0 && col.olt < 0)) {
-        sheetWarnings.push(sheetName + ': Village Name ya OLT/5-Letter Code column nahi mila');
-        continue;
-      }
-      for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex++) {
-        const row = rows[rowIndex];
-        const name = valueAt(row, col.name);
-        if (!name) continue;
-        sourceRows++;
-        const rawCode = valueAt(row, col.code5) || valueAt(row, col.olt);
-        const code = normalizeCode(rawCode) || normalizeCode(valueAt(row, col.olt));
-        if (!code) {
-          missingCodeRows.push({ sheet: sheetName, row: rowIndex + 1, name, rawCode });
-          continue;
-        }
-        const pinCell = valueAt(row, col.pin);
-        const pinMatch = pinCell.match(/\b\d{6}\b/);
-        const data = {
-          olt_code: code,
-          name_en: name,
-          name_hi: valueAt(row, col.hindi) || null,
-          district: valueAt(row, col.district) || null,
-          tehsil: valueAt(row, col.tehsil) || null,
-          pin: pinMatch ? pinMatch[0] : (pinCell || null)
-        };
-        if (parsed.has(code)) {
-          const previous = parsed.get(code);
-          if (normKey(previous.name_en, previous.district) !== normKey(data.name_en, data.district)) {
-            conflicts.push(`${code}: ${previous.name_en} (${previous.district || '—'}) / ${data.name_en} (${data.district || '—'})`);
-          } else {
-            duplicateRows++;
-          }
-          continue;
-        }
-        parsed.set(code, data);
-      }
-    }
-
-    if (!headerFound) throw new Error('Excel header row detect nahi hui. Expected headers: Village Name, Distt, Tehsil, PIN, 5-Letter Code, OLT Code.\n' + sheetWarnings.join('\n'));
-    if (!parsed.size) throw new Error('Koi valid village record nahi mila.\nVillage rows: ' + sourceRows + '\nMissing/invalid OLT code rows: ' + missingCodeRows.length + '\n' + sheetWarnings.join('\n'));
-    if (missingCodeRows.length) {
-      const sample = missingCodeRows.slice(0, 8).map(r => `${r.sheet} row ${r.row}: ${r.name} [${r.rawCode || 'code blank'}]`).join('\n');
-      throw new Error(`Import rok diya: ${missingCodeRows.length} village rows me valid 5-letter OLT code nahi mila. Koi data write nahi hua.\n\n${sample}`);
-    }
-    if (conflicts.length) throw new Error('Ek hi OLT code alag villages ko diya gaya hai. Safety ke liye import roka gaya; koi data write nahi hua.\n\n' + conflicts.slice(0, 10).join('\n'));
-
-    const existingByCode = new Map(current.map(v => [String(v.olt_code || '').toUpperCase(), v]));
-    const records = [...parsed.values()].map(data => {
-      const old = existingByCode.get(data.olt_code) || {};
-      const pin = data.pin || vilPin(old) || null;
-      const tehsil = data.tehsil || vilTeh(old) || null;
-      return {
-        olt_code: data.olt_code,
-        name_en: data.name_en || old.name_en,
-        name_hi: data.name_hi || old.name_hi || null,
-        district: data.district || old.district || null,
-        tehsil,
-        pin,
-        pin_tehsil: [pin, tehsil].filter(Boolean).join(' / ') || old.pin_tehsil || null,
-        hub_zone: old.hub_zone || null,
-        direction: old.direction || null,
-        distance_km: old.distance_km ?? null,
-        overlap: old.overlap ?? false,
-        last_serial: Number(old.last_serial || 0)
-      };
-    });
-    const fresh = records.filter(row => !existingByCode.has(row.olt_code));
-    const already = records.length - fresh.length;
-    const customerCodes = new Set(state.customers.map(c => String(c.pppoe_username || '').toUpperCase().match(/^SZ-([A-Z]{5})-\d+/)?.[1]).filter(Boolean));
-    const sourceCodes = new Set(records.map(row => row.olt_code));
-    const extra = current.filter(row => !sourceCodes.has(String(row.olt_code || '').toUpperCase()));
-    const drop = replace ? extra.filter(row => !customerCodes.has(String(row.olt_code || '').toUpperCase())) : [];
-    const keep = replace ? extra.filter(row => customerCodes.has(String(row.olt_code || '').toUpperCase())) : extra;
-
-    // File selection itself authorizes a normal, non-destructive upsert. Only
-    // the explicit full-refresh path asks for confirmation before deleting rows.
-    if (replace) {
-      const ok = await appConfirm(`FULL VILLAGE REFRESH\n\nExcel valid villages: ${records.length.toLocaleString()}\nNew: ${fresh.length.toLocaleString()}\nExisting/update: ${already.toLocaleString()}\nOld villages to delete: ${drop.length.toLocaleString()}\nCustomer-linked villages retained: ${keep.length.toLocaleString()}\n\nBackup download hoga. Kya aap sure hain?`, { title: "Are you sure? Full village refresh", confirmText: "Confirm", danger: true });
-      if (!ok) return say('Full refresh cancel hua. Database me koi change nahi kiya. Normal Import Excel button se safe upsert kar sakte hain.');
-      const backup = document.createElement('a');
-      const backupUrl = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' }));
-      backup.href = backupUrl;
-      backup.download = `villages_backup_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(backup); backup.click(); backup.remove();
-      setTimeout(() => URL.revokeObjectURL(backupUrl), 1500);
-    }
-
-    let completed = 0;
-    for (let i = 0; i < records.length; i += 250) {
-      const batch = records.slice(i, i + 250);
-      say(`Supabase import chal raha hai... ${completed.toLocaleString()} / ${records.length.toLocaleString()}\nNew rows: ${fresh.length.toLocaleString()} | Existing rows: ${already.toLocaleString()}\nBatch ${Math.floor(i / 250) + 1} / ${Math.ceil(records.length / 250)}`);
-      const result = await supabaseClient.from('villages').upsert(batch, { onConflict: 'olt_code' });
-      if (result.error) {
-        const hint = /unique|on conflict|no unique|42P10/i.test(errText(result.error))
-          ? '\n\nolt_code par UNIQUE index missing hai. SQL fix file run karein.'
-          : '';
-        throw new Error(`Batch ${Math.floor(i / 250) + 1} failed after ${completed} rows.\n${errText(result.error)}${hint}\n\nSame Excel dobara import karna safe hai; upsert duplicate rows create nahi karega.`);
-      }
-      completed += batch.length;
-    }
-
-    if (replace && drop.length) {
-      for (let i = 0; i < drop.length; i += 200) {
-        const codes = drop.slice(i, i + 200).map(row => row.olt_code);
-        const delResult = await supabaseClient.from('villages').delete().in('olt_code', codes).select('olt_code');
-        if (delResult.error) throw new Error('Import successful, lekin old village cleanup fail hua.\n' + errText(delResult.error));
-        removed += (delResult.data || []).length;
-      }
-    }
-
-    say('Import save ho gaya. Supabase se records dobara read karke verify kar raha hoon...');
-    await refreshAllData();
-    const verified = await loadAllVillages({ strict: true });
-    const verifiedCodes = new Set(verified.map(row => String(row.olt_code || '').toUpperCase()));
-    const missingAfterSave = records.filter(row => !verifiedCodes.has(row.olt_code)).length;
-    const oldRowsStillPresent = replace ? drop.filter(row => verifiedCodes.has(String(row.olt_code || '').toUpperCase())).length : 0;
-    state.villages = verified;
-    window.__villagesMissing = false;
-    window.__villagesLoadError = '';
-    renderVillages();
-    if (missingAfterSave || oldRowsStillPresent) {
-      throw new Error(`Supabase reload verification mismatch. Imported village codes missing: ${missingAfterSave}. Full-refresh me remove hone chahiye the lekin abhi bhi present old villages: ${oldRowsStillPresent}. SELECT/DELETE RLS policy verify karein; success confirm nahi kiya gaya.`);
-    }
-    say(`✅ ${replace ? 'Full refresh' : 'Excel import'} successfully complete.\n\nExcel source rows: ${sourceRows.toLocaleString()}\nUnique valid villages: ${records.length.toLocaleString()}\nNew rows: ${fresh.length.toLocaleString()}\nExisting rows upserted: ${already.toLocaleString()}\nDuplicate rows skipped: ${duplicateRows.toLocaleString()}\nDatabase me verify hue: ${verified.length.toLocaleString()}\n${replace ? 'Old villages removed: ' + removed.toLocaleString() + '\nCustomer-linked old villages retained: ' + keep.length.toLocaleString() : 'Old database villages retained: ' + keep.length.toLocaleString()}`);
-    if (typeof showToast === 'function') showToast(`✅ ${records.length.toLocaleString()} Excel villages Supabase me verify ho gaye.`);
-  } catch (error) {
-    console.error('Village import failed:', error);
-    const message = error?.message || String(error);
-    window.__villagesLoadError = message;
-    updateVillageDbStatus();
-    say('❌ Village import/verification fail hua:\n' + message + '\n\nAbhi tak completed batches retry karne ke liye same Excel dobara import karein. Upsert repeat-safe hai.', true);
-    if (typeof showToast === 'function') showToast('❌ Village import fail: ' + message);
-  } finally {
-    importButtons.forEach(button => { button.disabled = false; button.classList.remove('opacity-50'); });
-  }
-}
-</script>
 
 
 <style id="shan-action-ux-style">

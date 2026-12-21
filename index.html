@@ -667,7 +667,7 @@ body{background-color:#eef3fa}
           </div>
         </div>
         <!-- 4 KPI Cards for Sales, Purchase, Gross Profit & Net Profit -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 num">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 num">
           <div class="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
             <div class="text-xs font-semibold text-emerald-700">Total Sales (Customer Paid + Income)</div>
             <div id="pnlSales" class="text-2xl font-black text-emerald-600 mt-1.5">₹0</div>
@@ -683,11 +683,22 @@ body{background-color:#eef3fa}
             <div id="pnlOtherExp" class="text-2xl font-black text-red-600 mt-1.5">₹0</div>
             <div id="pnlTotalInputGst" class="text-[11px] text-slate-500 mt-1">Total Input GST (Purchase+Exp): ₹0</div>
           </div>
+          <div class="bg-white p-5 rounded-2xl border border-indigo-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-indigo-700">Agent Commission Expense</div>
+            <div id="pnlAgentCommission" class="text-2xl font-black text-indigo-700 mt-1.5">₹0</div>
+            <div id="pnlAgentCommissionDetail" class="text-[11px] text-slate-500 mt-1">Active assigned users</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-cyan-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-cyan-700">Technician Commission Expense</div>
+            <div id="pnlTechnicianCommission" class="text-2xl font-black text-cyan-700 mt-1.5">₹0</div>
+            <div id="pnlTechnicianCommissionDetail" class="text-[11px] text-slate-500 mt-1">Active customers × rate</div>
+          </div>
           <div class="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm">
-            <div class="text-xs font-semibold text-slate-600">Net Profit (Sales − Purchase − Exp)</div>
+            <div class="text-xs font-semibold text-slate-600">Net Profit after both commissions</div>
             <div id="pnlNet" class="text-2xl font-black text-slate-900 mt-1.5">₹0</div>
             <div id="pnlNetGst" class="text-[11px] text-blue-700 font-semibold mt-1">Net GST Liability: ₹0</div>
           </div>
+          <div id="pnlCommissionWarning" class="hidden sm:col-span-2 lg:col-span-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-3 text-xs font-medium"></div>
         </div>
         <!-- Manual Entry Form for Sales / Purchase / Operating Expense -->
         <form id="txForm" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
@@ -4260,8 +4271,8 @@ commit;
       }).join("");
     }
     function renderDashboard() {
-      const expired = state.customers.filter(c => daysUntil(c.expiry_date) < 0).length;
-      const active = state.customers.length - expired;
+      const active = shanActiveCustomerList().length;
+      const expired = state.customers.filter(c => !shanActiveCustomer(c)).length;
       const expiringSoonList = state.customers.filter(c => daysUntil(c.expiry_date) <= 3);
       const totalDues = state.customers.reduce((sum, c) => sum + Number(c.due_amount || 0), 0);
       let totalSales = 0;
@@ -4274,14 +4285,15 @@ commit;
         else if (kind === "PURCHASE") totalPurchase += amt;
         else totalOtherExp += amt;
       });
-      const totalOutflow = round2(totalPurchase + totalOtherExp);
+      const commissionSummary = getCommissionExpenseSummary("", "");
+      const totalOutflow = round2(totalPurchase + totalOtherExp + commissionSummary.agent + commissionSummary.technician);
       const netProfit = round2(totalSales - totalOutflow);
       document.getElementById("kpiActiveCustomers").textContent = active;
       document.getElementById("kpiExpiredCustomers").textContent = `${expired} Expired | Expiring ≤3d: ${expiringSoonList.length}`;
       document.getElementById("kpiTotalSales").textContent = `₹${round2(totalSales).toLocaleString()}`;
       document.getElementById("kpiTotalDues").textContent = `Pending Dues: ₹${round2(totalDues).toLocaleString()}`;
       document.getElementById("kpiTotalPurchase").textContent = `₹${totalOutflow.toLocaleString()}`;
-      document.getElementById("kpiPurchaseSplit").textContent = `Purchase: ₹${round2(totalPurchase).toLocaleString()} | Exp: ₹${round2(totalOtherExp).toLocaleString()}`;
+      document.getElementById("kpiPurchaseSplit").textContent = `Purchase: ₹${round2(totalPurchase).toLocaleString()} | Exp: ₹${round2(totalOtherExp).toLocaleString()} | Agent: ₹${round2(commissionSummary.agent).toLocaleString()} | Technician: ₹${round2(commissionSummary.technician).toLocaleString()}`;
       const netEl = document.getElementById("kpiNetProfit");
       netEl.textContent = `${netProfit < 0 ? "-" : ""}₹${Math.abs(netProfit).toLocaleString()}`;
       netEl.className = `text-2xl font-black mt-1.5 num ${netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`;
@@ -4297,7 +4309,8 @@ commit;
         const d = daysUntil(c.expiry_date);
         const sales = Number(c.amount_paid || 0);
         const purchase = Number(c.plan_price || 0);
-        const profit = round2(sales - purchase);
+        const customerCommission = getCustomerCommissionCosts(c);
+        const profit = round2(sales - purchase - customerCommission.total);
         const badge = d < 0
           ? `<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-semibold">Expired (${Math.abs(d)}d)</span>`
           : `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">${d === 0 ? "Today" : d + "d left"}</span>`;
@@ -4310,7 +4323,7 @@ commit;
             <td class="py-3 px-3">${esc(c.phone)}</td>
             <td class="py-3 px-3">
               Sales: <b class="text-emerald-700">₹${sales}</b> | Purchase: <b class="text-red-700">₹${purchase}</b>
-              <span class="ml-1 font-bold ${profit >= 0 ? "text-emerald-700" : "text-red-600"}">(Profit: ₹${profit})</span>
+              <span class="ml-1 font-bold ${profit >= 0 ? "text-emerald-700" : "text-red-600"}">(Net after monthly commission: ₹${profit})</span>
             </td>
             <td class="py-3 px-3">${esc(c.expiry_date || "—")} ${badge}</td>
             <td class="py-3 px-3 flex flex-wrap gap-1.5">
@@ -4835,7 +4848,9 @@ commit;
       });
       e.target.reset();
       updateCustFormCalc();
-      showToast(`Saved! Sales: ₹${g.total} | Purchase: ₹${rechargeAmt} | Profit: ₹${round2(g.total - rechargeAmt)}`);
+      const customerCommission = getCustomerCommissionCosts(payload);
+      const customerNetProfit = round2(g.total - rechargeAmt - customerCommission.total);
+      showToast(`Saved! Sales: ₹${g.total} | Purchase: ₹${rechargeAmt} | Agent: ₹${customerCommission.agent} | Technician: ₹${customerCommission.technician} | Net Profit: ₹${customerNetProfit}`);
       refreshAllData();
     });
     function renderCustomers() {
@@ -4886,7 +4901,7 @@ commit;
               <div class="text-[11px] text-slate-500">${esc(c.plan_name || "Plan")}</div>
               <div>Sales (Paid): <b class="text-emerald-700">₹${sales}</b> | Purchase: <b class="text-red-700">₹${purchase}</b></div>
               <div class="text-[11px] font-bold ${profit >= 0 ? "text-emerald-700" : "text-red-600"}">
-                Profit: ₹${profit} ${Number(c.due_amount) > 0 ? `<span class="text-amber-700 ml-1">(Due: ₹${c.due_amount})</span>` : ""}
+                Net Profit after commission: ₹${profit} <span class="text-[10px] font-medium text-slate-500">(Agent ₹${customerCommission.agent} + Technician ₹${customerCommission.technician})</span> ${Number(c.due_amount) > 0 ? `<span class="text-amber-700 ml-1">(Due: ₹${c.due_amount})</span>` : ""}
               </div>
             </td>
             <td class="py-3 px-3">
@@ -5079,7 +5094,8 @@ commit;
         }
       });
       const grossProfit = round2(salesTotal - purchaseTotal);
-      const netProfit = round2(salesTotal - purchaseTotal - otherExpTotal);
+      const commissionSummary = getCommissionExpenseSummary(from, to);
+      const netProfit = round2(salesTotal - purchaseTotal - otherExpTotal - commissionSummary.agent - commissionSummary.technician);
       const totalInputGst = round2(purchaseGst + otherExpGst);
       const netGst = round2(salesGst - totalInputGst);
       document.getElementById("pnlSales").textContent = `₹${round2(salesTotal).toLocaleString()}`;
@@ -5088,6 +5104,18 @@ commit;
       document.getElementById("pnlGrossProfit").textContent = `Gross Profit (Sales − Purchase): ₹${grossProfit.toLocaleString()}`;
       document.getElementById("pnlOtherExp").textContent = `₹${round2(otherExpTotal).toLocaleString()}`;
       document.getElementById("pnlTotalInputGst").textContent = `Total Input GST (Purchase+Exp): ₹${totalInputGst.toLocaleString()}`;
+      document.getElementById("pnlAgentCommission").textContent = `₹${round2(commissionSummary.agent).toLocaleString()}`;
+      document.getElementById("pnlAgentCommissionDetail").textContent = `${commissionSummary.agentActiveUsers} active assigned users · historical credits`;
+      document.getElementById("pnlTechnicianCommission").textContent = `₹${round2(commissionSummary.technician).toLocaleString()}`;
+      document.getElementById("pnlTechnicianCommissionDetail").textContent = `${commissionSummary.technicianActiveCustomers} active customers × ₹${commissionSummary.technicianRate} this month`;
+      const commissionWarning = document.getElementById("pnlCommissionWarning");
+      if (commissionWarning) {
+        const mismatch = round2(commissionSummary.agentLedgerCurrent - commissionSummary.agentCurrent);
+        commissionWarning.classList.toggle("hidden", !commissionSummary.includesCurrentMonth || Math.abs(mismatch) < 0.01);
+        commissionWarning.textContent = Math.abs(mismatch) >= 0.01
+          ? `Agent Ledger mein current month ₹${commissionSummary.agentLedgerCurrent.toLocaleString("en-IN")} commission credits hain, lekin current active assignment ke hisaab se ₹${commissionSummary.agentCurrent.toLocaleString("en-IN")} banta hai. Difference ₹${Math.abs(mismatch).toLocaleString("en-IN")} ko Agent Ledger mein verify karein. P&L current active assignment ko count karta hai, purane/extra credit ko dobara count nahi karta.`
+          : "";
+      }
       const pnlEl = document.getElementById("pnlNet");
       pnlEl.textContent = `${netProfit < 0 ? "-" : ""}₹${Math.abs(netProfit).toLocaleString()}`;
       pnlEl.className = `text-2xl font-black mt-1.5 num ${netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`;
@@ -6117,6 +6145,7 @@ commit;
         const rows = state.transactions
           .filter(t => classifyTransaction(t) === "EXPENSE" && inDateRange(t.date, from, to))
           .map(mapLedgerToReportRow);
+        getCommissionExpenseReportRows(from, to).forEach(row => rows.push(mapLedgerToReportRow(row)));
         sections.push({
           key: "Expenses",
           title: `${state.company.company_name || "Shan WiFi"} — Operating Expenses Ledger`,
@@ -6370,7 +6399,11 @@ const A = (() => {
   };
   const agent = id => A.agents.find(a => a.id === id);
   const findCust = p => { const k = String(p || '').trim().toLowerCase(); return k ? state.customers.find(c => String(c.pppoe_username || '').trim().toLowerCase() === k) : null; };
-  const isActive = c => !!c.expiry_date && c.expiry_date >= today();
+  const isActive = c => {
+    if (!c || !c.expiry_date || c.expiry_date < today()) return false;
+    const status = String(c.status || 'active').trim().toLowerCase();
+    return !['inactive', 'blocked', 'suspended', 'disconnected', 'terminated', 'expired', 'deleted'].includes(status);
+  };
 
   function merge() {
     A.users = A.rawUsers.map(u => {
@@ -6395,6 +6428,40 @@ const A = (() => {
   };
   const getAgentStats = stats;
   const hasPosted = id => A.ledger.some(l => l.agent_id === id && l.type === 'credit' && String(l.note).startsWith(monthLabel() + ' Comm.'));
+  window.shanGetAgentCommissionSummary = (from, to) => {
+    const todayIndia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const currentMonth = todayIndia.slice(0, 7);
+    const includesMonth = month => month >= (from ? String(from).slice(0, 7) : '0000-00')
+      && month <= (to ? String(to).slice(0, 7) : '9999-99');
+    const historicalRows = A.ledger.filter(l => {
+      const month = String(l.entry_date || '').slice(0, 7);
+      return l.type === 'credit' && month && month !== currentMonth && includesMonth(month);
+    });
+    const historicalAmount = historicalRows.reduce((sum, l) => sum + Number(l.amount || 0), 0);
+    const activeBreakdown = A.agents.map(a => {
+      const s = stats(a.id);
+      return { id: a.id, name: a.name, active: s.active, rate: Number(a.rate || 0), amount: s.monthlyActiveCommission };
+    }).filter(a => a.active > 0 && a.amount > 0);
+    const currentAmount = activeBreakdown.reduce((sum, a) => sum + a.amount, 0);
+    const activeUsers = activeBreakdown.reduce((sum, a) => sum + a.active, 0);
+    const currentLedgerCredits = A.ledger
+      .filter(l => l.type === 'credit' && String(l.entry_date || '').slice(0, 7) === currentMonth)
+      .reduce((sum, l) => sum + Number(l.amount || 0), 0);
+    return {
+      amount: historicalAmount + (includesMonth(currentMonth) ? currentAmount : 0),
+      currentAmount, historicalAmount, activeUsers, currentLedgerCredits, historicalRows, activeBreakdown
+    };
+  };
+  window.shanAgentCommissionForCustomer = customer => {
+    if (!customer) return 0;
+    const pppoe = String(customer.pppoe_username || '').trim().toLowerCase();
+    const user = A.users.find(u =>
+      (customer.id && String(u.customer_id || '') === String(customer.id)) ||
+      (pppoe && String(u.pppoe_id || '').trim().toLowerCase() === pppoe)
+    );
+    if (!user || user.status !== 'active') return 0;
+    return Number((agent(user.agent_id) || {}).rate || 0);
+  };
 
     // --- CHARTS ---
 
@@ -6775,7 +6842,14 @@ const A = (() => {
   return A;
 })();
 const _refreshAll = refreshAllData;
-refreshAllData = async function () { await _refreshAll(); await A.refresh(); };
+refreshAllData = async function () {
+  await _refreshAll();
+  await A.refresh();
+  renderCustomers();
+  renderDashboard();
+  renderAccounts();
+  refreshTechnicianCommissionIfOpen();
+};
 const _switchTab = switchTab;
 switchTab = function (t) { _switchTab(t); if (t === 'agents') A.go(A.sub); };
 </script>

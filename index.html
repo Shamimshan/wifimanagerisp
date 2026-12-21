@@ -4227,6 +4227,56 @@ commit;
         const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
         const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ShanWiFi_Technician_Report_"+today()+".csv";a.click();URL.revokeObjectURL(url);
       }
+      function downloadPDF() {
+        if (!window.jspdf || !window.jspdf.jsPDF) return showToast("PDF library load nahi hui. Internet connection check karein.");
+        const doc = new window.jspdf.jsPDF();
+        const todayDmy = today().slice(8,10) + "/" + today().slice(5,7) + "/" + today().slice(0,4);
+        const deep = [15,118,110], ink = [20,45,55], pale = [236,253,250];
+        profiles().forEach((p,index) => {
+          if (index) doc.addPage();
+          const s = stats(p.id), assigned = usersFor(p.id);
+          doc.setFillColor(...deep).rect(0,0,210,35,"F");
+          doc.setTextColor(255,255,255).setFontSize(19).setFont(undefined,"bold").text("Shan WiFi Technician",14,15);
+          doc.setFontSize(11).setFont(undefined,"normal").text("Technician Report: " + p.name,14,24);
+          doc.setFontSize(9).text("Generated: " + todayDmy,196,15,{align:"right"});
+          doc.setTextColor(...ink).setFontSize(11).setFont(undefined,"bold").text("Technician details",14,47);
+          doc.autoTable({startY:51,head:[["Name","Mobile","Address","Rate / Active User"]],
+            body:[[p.name,p.mobile||"-",p.address||"-",money(p.rate)]],theme:"grid",headStyles:{fillColor:deep},styles:{fontSize:8,cellPadding:2}});
+          let y=doc.lastAutoTable.finalY+10;
+          doc.setFontSize(11).setFont(undefined,"bold").text("Commission summary",14,y);
+          doc.autoTable({startY:y+3,body:[
+            ["Total assigned users",String(s.total)],["Active users",String(s.active)],["Inactive users",String(s.inactive)],
+            ["Monthly commission",money(s.monthly)],["Total commission credited",money(s.credit)],["Paid",money(s.paid)],["Pending balance",money(s.due)]
+          ],theme:"grid",columnStyles:{0:{fontStyle:"bold",fillColor:pale,cellWidth:65}},styles:{fontSize:8,cellPadding:2}});
+          y=doc.lastAutoTable.finalY+10;
+          if(y>220){doc.addPage();y=18;}
+          doc.setFontSize(11).setFont(undefined,"bold").text("Assigned customer list ("+assigned.length+")",14,y);
+          const userRows=assigned.map(u=>[u.name,u.pppoe_id,u.mobile||"-",u.tower_name||"-",u.status==="active"?"Active":"Inactive"]);
+          doc.autoTable({startY:y+3,head:[["Customer","PPPoE ID","Mobile","Tower / Area","Status"]],
+            body:userRows.length?userRows:[["No users assigned","","","",""]],theme:"grid",headStyles:{fillColor:deep},
+            styles:{fontSize:7.5,cellPadding:2,overflow:"linebreak"},
+            didParseCell:cell=>{if(cell.section==="body"&&cell.column.index===4){cell.cell.styles.textColor=cell.cell.raw==="Active"?[4,120,87]:[190,18,60];}}});
+          y=doc.lastAutoTable.finalY+10;
+          if(y>230){doc.addPage();y=18;}
+          const entries=ledger().filter(r=>r.technician_id===p.id).sort((a,b)=>String(a.entry_date).localeCompare(String(b.entry_date)));
+          doc.setFontSize(11).setFont(undefined,"bold").text("Commission and payment ledger ("+entries.length+")",14,y);
+          doc.autoTable({startY:y+3,head:[["Date","Month","Entry","Detail","Amount"]],
+            body:entries.length?entries.map(r=>[
+              String(r.entry_date||"").slice(0,10).split("-").reverse().join("/"),monthName(r.period_month),
+              r.entry_type==="commission"?"Commission":"Payment",r.note||"",
+              (r.entry_type==="payment"?"- ":"+ ")+money(r.amount)
+            ]):[["","","No ledger entries","",""]],theme:"grid",headStyles:{fillColor:deep},
+            styles:{fontSize:7.5,cellPadding:2,overflow:"linebreak"},columnStyles:{3:{cellWidth:70}}});
+        });
+        const pages=doc.getNumberOfPages();
+        for(let page=1;page<=pages;page++){
+          doc.setPage(page);doc.setFontSize(8);doc.setTextColor(100);
+          doc.text("Shan WiFi · Confidential internal report",14,289);
+          doc.text("Page "+page+" of "+pages,196,289,{align:"right"});
+        }
+        doc.save("ShanWiFi_Technician_Reports_"+today()+".pdf");
+      }
+
       function renderReports() {
         const s=statsAll();
         $("tech-body").innerHTML='<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">'+
@@ -4234,7 +4284,7 @@ commit;
           '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Active assigned users</div><div class="text-2xl font-black text-emerald-700">'+s.activeUsers+'</div></div>'+
           '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Monthly commission</div><div class="text-2xl font-black text-indigo-700">'+money(s.monthly)+'</div></div>'+
           '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Pending commission</div><div class="text-2xl font-black text-amber-700">'+money(s.due)+'</div></div></div>'+
-          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-bold">Technician summary report</h3><p class="text-xs text-slate-500">Active count, rate, monthly commission aur pending balance.</p></div>'+btn("bg-blue-600 text-white !py-2 !px-4","Download CSV","TECH.downloadReport()")+'</div>'+
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-bold">Technician summary report</h3><p class="text-xs text-slate-500">Active count, rate, monthly commission aur pending balance.</p></div>'+btn("bg-blue-600 text-white !py-2 !px-4","Download CSV","TECH.downloadReport()")+btn("bg-emerald-600 text-white !py-2 !px-4","Download PDF","TECH.downloadPDF()")+'</div>'+
           '<div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead class="bg-slate-50"><tr><th class="p-3 text-left">Technician</th><th class="p-3">Users</th><th class="p-3">Active</th><th class="p-3">Rate</th><th class="p-3">Monthly</th><th class="p-3">Pending</th></tr></thead><tbody>'+
           profiles().map(p=>{const x=stats(p.id);return '<tr class="border-t"><td class="p-3 font-semibold">'+esc(p.name)+'</td><td class="p-3 text-center">'+x.total+'</td><td class="p-3 text-center">'+x.active+'</td><td class="p-3 text-center">'+money(x.rate)+'</td><td class="p-3 text-center">'+money(x.monthly)+'</td><td class="p-3 text-center">'+money(x.due)+'</td></tr>';}).join("")+
           '</tbody></table></div></div>';
@@ -4295,7 +4345,7 @@ commit;
         go:go,refresh:refresh,profileForm:profileForm,userForm:userForm,post:post,postAll:postAll,payment:paymentForm,
         search:v=>{X.q=String(v||"").toLowerCase();const old=$("tech-body");if(old)renderUsers();},
         showUsers:id=>{X.userFilter=id;go("users");},
-        deleteUser:deleteUser,deleteProfile:deleteProfile,deleteEntry:deleteEntry,downloadReport:downloadReport
+        deleteUser:deleteUser,deleteProfile:deleteProfile,deleteEntry:deleteEntry,downloadReport:downloadReport,downloadPDF:downloadPDF
       };
     })();
 

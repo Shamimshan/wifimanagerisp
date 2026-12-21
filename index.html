@@ -4167,7 +4167,7 @@ commit;
           return { ok: false, duplicate: true, message: "❌ Ye PPPoE ID pehle use/reserve ho chuki hai" + who + ". Delete hone ke baad bhi reuse nahi hogi." };
         }
         const historical = usedResult.data;
-        if (historical && String(historical.customer_id || "") !== String(excludeCustomerId || "")) {
+        if (historical && (!historical.customer_id || String(historical.customer_id) !== String(excludeCustomerId || ""))) {
           return { ok: false, duplicate: true, message: "❌ Ye PPPoE ID pehle use ho chuki hai. Delete hone ke baad bhi reuse nahi hogi." };
         }
         return { ok: true, value: value };

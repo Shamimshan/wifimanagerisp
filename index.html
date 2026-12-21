@@ -6386,8 +6386,12 @@ const A = (() => {
   };
   const formatMoney = n => '₹' + Number(n || 0).toLocaleString('en-IN');
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const today = () => new Date().toLocaleDateString('en-CA');
-  const monthLabel = () => new Date().toLocaleString('default', { month: 'short', year: 'numeric' });
+  const today = () => {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const v = type => p.find(x => x.type === type)?.value || '00';
+    return v('year') + '-' + v('month') + '-' + v('day');
+  };
+  const monthLabel = () => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', year: 'numeric' }).format(new Date());
   const sb = () => supabaseClient;
   const fail = e => { showToast('❌ ' + (e.message || e)); return false; };
   const save = async (t, row) => { const { error } = await sb().from(t).upsert(row); return error ? fail(error) : true; };
@@ -6429,7 +6433,7 @@ const A = (() => {
   const getAgentStats = stats;
   const hasPosted = id => A.ledger.some(l => l.agent_id === id && l.type === 'credit' && String(l.note).startsWith(monthLabel() + ' Comm.'));
   window.shanGetAgentCommissionSummary = (from, to) => {
-    const todayIndia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const todayIndia = today();
     const currentMonth = todayIndia.slice(0, 7);
     const includesMonth = month => month >= (from ? String(from).slice(0, 7) : '0000-00')
       && month <= (to ? String(to).slice(0, 7) : '9999-99');

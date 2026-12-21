@@ -4119,7 +4119,8 @@ commit;
       if (!shanActiveCustomer(customer)) return { agent: 0, technician: 0, total: 0 };
       const agent = typeof window.shanAgentCommissionForCustomer === "function"
         ? Number(window.shanAgentCommissionForCustomer(customer) || 0) : 0;
-      const technician = shanTechnicianRate();
+      const technician = typeof window.shanTechnicianCommissionForCustomer === "function"
+        ? Number(window.shanTechnicianCommissionForCustomer(customer) || 0) : 0;
       return { agent: agent, technician: technician, total: agent + technician };
     }
     function getCommissionExpenseSummary(from, to) {
@@ -4128,32 +4129,22 @@ commit;
       const agent = typeof window.shanGetAgentCommissionSummary === "function"
         ? window.shanGetAgentCommissionSummary(from || "", to || "")
         : { amount: 0, currentAmount: 0, historicalAmount: 0, activeUsers: 0, currentLedgerCredits: 0 };
-      const activeCustomers = shanActiveCustomerList().length;
-      const currentTechPeriod = currentMonth + "-01";
-      const currentTechRecord = (state.technicianCommissionLedger || []).find(r =>
-        r.entry_type === "commission" && String(r.period_month).slice(0, 10) === currentTechPeriod
-      );
-      const historicalTechRows = (state.technicianCommissionLedger || []).filter(r =>
-        r.entry_type === "commission" &&
-        String(r.period_month).slice(0, 7) !== currentMonth &&
-        shanCommissionRangeIncludesMonth(String(r.period_month).slice(0, 7), from, to)
-      );
-      const historicalTechnician = historicalTechRows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
-      const currentTechnician = currentTechRecord
-        ? Number(currentTechRecord.amount || 0)
-        : activeCustomers * shanTechnicianRate();
-      const technician = historicalTechnician + (includeCurrent ? currentTechnician : 0);
+      const technician = typeof window.shanGetTechnicianCommissionSummary === "function"
+        ? window.shanGetTechnicianCommissionSummary(from || "", to || "")
+        : { amount: 0, currentAmount: 0, historicalAmount: 0, activeUsers: 0, currentRows: [], historicalRows: [], technicianCount: 0 };
       return {
         agent: Number(agent.amount || 0),
         agentCurrent: Number(agent.currentAmount || 0),
         agentActiveUsers: Number(agent.activeUsers || 0),
         agentLedgerCurrent: Number(agent.currentLedgerCredits || 0),
-        technician: technician,
-        technicianCurrent: includeCurrent ? currentTechnician : 0,
-        technicianActiveCustomers: activeCustomers,
-        technicianRate: shanTechnicianRate(),
-        technicianPosted: !!currentTechRecord,
-        technicianHistoryRows: historicalTechRows,
+        technician: Number(technician.amount || 0),
+        technicianCurrent: Number(technician.currentAmount || 0),
+        technicianActiveCustomers: Number(technician.activeUsers || 0),
+        technicianRate: 0,
+        technicianCount: Number(technician.technicianCount || 0),
+        technicianPosted: !!technician.currentPosted,
+        technicianCurrentRows: technician.currentRows || [],
+        technicianHistoryRows: technician.historicalRows || [],
         agentHistoryRows: agent.historicalRows || [],
         includesCurrentMonth: includeCurrent
       };
@@ -4185,20 +4176,19 @@ commit;
           summary.agentCurrent, "Current active agent users commission (monthly estimate)");
       }
       (summary.technicianHistoryRows || []).forEach(r =>
-        pushExpense(r.period_month, "Technician Commission", r.amount, r.note || "Technician commission posted")
+        pushExpense(r.period_month, "Technician Commission", r.amount,
+          (r.technician_name ? r.technician_name + " · " : "") + (r.note || "Technician commission posted"))
       );
-      if (summary.includesCurrentMonth && summary.technicianCurrent > 0) {
-        const month = shanIndiaTodayISO().slice(0, 7) + "-01";
-        const note = summary.technicianPosted
-          ? "Technician commission monthly snapshot"
-          : (summary.technicianActiveCustomers + " active customers x Rs. " + summary.technicianRate + " (current month estimate)");
-        pushExpense(month, "Technician Commission", summary.technicianCurrent, note);
-      }
+      (summary.technicianCurrentRows || []).forEach(r =>
+        pushExpense(r.period_month, "Technician Commission", r.amount,
+          r.technician_name + " · " + r.active_users + " active × ₹" + r.rate_per_customer +
+          (r.posted ? " · posted snapshot" : " · current month estimate"))
+      );
       return rows;
     }
     function refreshTechnicianCommissionIfOpen() {
       const panel = document.getElementById("tab-technician");
-      if (panel && !panel.classList.contains("hidden")) renderTechnicianCommission();
+      if (panel && !panel.classList.contains("hidden") && typeof TECH !== "undefined") TECH.refresh();
     }
 
     // ================= AUTO RECORD CUSTOMER SALES & RECHARGE PURCHASE =================

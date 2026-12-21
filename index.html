@@ -1332,7 +1332,7 @@ body{background-color:#eef3fa}
             <div id="tplVarMaintWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-[11px] font-semibold text-slate-700">Maintenance Date ({#var#}):</label>
-                <input id="tplMaintDate" oninput="applySmsTemplatePreset()" type="text" placeholder="e.g. 29 Nov"
+                <input id="tplMaintDate" oninput="applySmsTemplatePreset()" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off"
                   class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
               </div>
               <div>
@@ -1350,7 +1350,7 @@ body{background-color:#eef3fa}
               </div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-700">Default Expiry Date (Manual number ke liye):</label>
-                <input id="tplExpDate" oninput="applySmsTemplatePreset()" type="text" placeholder="e.g. 30-11-2026"
+                <input id="tplExpDate" oninput="applySmsTemplatePreset()" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off"
                   class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
               </div>
             </div>
@@ -2130,6 +2130,11 @@ const esc = s => {
   const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const display = m ? m[3] + '/' + m[2] + '/' + m[1] : raw;
   return display.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+};
+const dateForDisplay = value => {
+  const raw = String(value || '');
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : raw;
 };
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 function parseFormDate(value) {
@@ -5277,7 +5282,7 @@ commit;
           updateObj.customer_id = null;
           updateObj.location_type = "Stock";
         }
-        const historyTag = `[Transferred ${tDate}: ${oldLoc} → ${newLocLabel}${tNote ? " - " + tNote : ""}]`;
+        const historyTag = `[Transferred ${dateForDisplay(tDate)}: ${oldLoc} → ${newLocLabel}${tNote ? " - " + tNote : ""}]`;
         updateObj.notes = dev.notes ? `${dev.notes} | ${historyTag}` : historyTag;
         const { error } = await supabaseClient.from("devices").update(updateObj).eq("id", entityId);
         if (error) return showToast(error.message);
@@ -5388,12 +5393,11 @@ commit;
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const shortDate = `${tomorrow.getDate()} ${months[tomorrow.getMonth()]}`;
       const pad = n => String(n).padStart(2, "0");
-      const fullDate = `${pad(tomorrow.getDate())}-${pad(tomorrow.getMonth() + 1)}-${tomorrow.getFullYear()}`;
+      const fullDate = `${pad(tomorrow.getDate())}/${pad(tomorrow.getMonth() + 1)}/${tomorrow.getFullYear()}`;
       const maintEl = document.getElementById("tplMaintDate");
       const expEl = document.getElementById("tplExpDate");
-      if (maintEl && !maintEl.value) maintEl.value = shortDate;
+      if (maintEl && !maintEl.value) maintEl.value = fullDate;
       if (expEl && !expEl.value) expEl.value = fullDate;
     }
 
@@ -5401,6 +5405,8 @@ commit;
       const val = document.getElementById("smsActiveTplDisplay").value.trim();
       document.getElementById("smsTemplateId").value = val;
     }
+
+    function fullDateForSms() { const d = new Date(); d.setDate(d.getDate() + 1); return [d.getDate(), d.getMonth() + 1, d.getFullYear()].map((v, i) => String(v).padStart(i === 2 ? 4 : 2, "0")).join("/"); }
 
     function applySmsTemplatePreset() {
       const preset = document.getElementById("smsTemplatePreset").value;
@@ -5416,7 +5422,7 @@ commit;
       }
 
       const reason = (document.getElementById("tplDownReason").value || "fiber cable cut hone").trim();
-      const maintDate = (document.getElementById("tplMaintDate").value || "30 Jul").trim();
+      const maintDate = dateForDisplay((document.getElementById("tplMaintDate").value || fullDateForSms()).trim());
       const maintTime = (document.getElementById("tplMaintTime").value || "2 PM se 4 PM").trim();
 
       let body = "";
@@ -5614,7 +5620,7 @@ commit;
       return templateText
         .replace(/\{NAME\}/gi, recipient.name || "Customer")
         .replace(/\{USERID\}/gi, recipient.userId || "shan1")
-        .replace(/\{EXPIRY\}/gi, recipient.expiry || "");
+        .replace(/\{EXPIRY\}/gi, dateForDisplay(recipient.expiry || ""));
     }
 
     async function dispatchSingleSmsRequest(cfg, keys, recipient, finalMessage, dltTplId) {
@@ -5995,7 +6001,7 @@ commit;
         if (customer) ask = `${customer.name} ka customer record permanently delete hoga. Kya aap sure hain?`;
       } else if (table === "transactions") {
         const tx = state.transactions.find(x => String(x.id) === String(id));
-        if (tx) ask = `Ledger entry permanently delete karein?\n\n${tx.date || ""} · ${tx.category || "Entry"} · ₹${Number(tx.amount || 0).toFixed(2)}\n\nYe action permanent hai.`;
+        if (tx) ask = `Ledger entry permanently delete karein?\n\n${esc(tx.date || "")} · ${tx.category || "Entry"} · ₹${Number(tx.amount || 0).toFixed(2)}\n\nYe action permanent hai.`;
       }
       if (!await appConfirm(ask, { title: 'Are you sure?', confirmText: 'Confirm', danger: true })) { showToast('Delete cancelled.'); return; }
       try {
@@ -6522,7 +6528,7 @@ const BK = (() => {
       let d;
       try { d = JSON.parse(await file.text()); if (d.app !== 'shan-wifi-suite' || !d.tables) throw 0; } catch (e) { return say('❌ Ye is software ka full backup nahi hai', false); }
       const names = TABLES.filter(t => Array.isArray(d.tables[t]) && d.tables[t].length);
-      if (!await appConfirm(`Backup (${d.date}) se ye restore (merge) hoga:\n${names.map(t => t + ': ' + d.tables[t].length).join(', ')}\n\nMojooda data delete nahi hoga, sirf same ID wali rows update hongi. Kya aap sure hain?`, { title: 'Confirm full backup restore', confirmText: 'Confirm', danger: false })) { showToast('Backup restore cancelled.'); return; }
+      if (!await appConfirm(`Backup (${esc(d.date)}) se ye restore (merge) hoga:\n${names.map(t => t + ': ' + d.tables[t].length).join(', ')}\n\nMojooda data delete nahi hoga, sirf same ID wali rows update hongi. Kya aap sure hain?`, { title: 'Confirm full backup restore', confirmText: 'Confirm', danger: false })) { showToast('Backup restore cancelled.'); return; }
       const bad = [];
       for (const t of names) {
         const rows = d.tables[t];

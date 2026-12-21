@@ -5433,7 +5433,7 @@ commit;
       document.getElementById("pnlAgentCommission").textContent = `₹${round2(commissionSummary.agent).toLocaleString()}`;
       document.getElementById("pnlAgentCommissionDetail").textContent = `${commissionSummary.agentActiveUsers} active assigned users · historical credits`;
       document.getElementById("pnlTechnicianCommission").textContent = `₹${round2(commissionSummary.technician).toLocaleString()}`;
-      document.getElementById("pnlTechnicianCommissionDetail").textContent = `${commissionSummary.technicianActiveCustomers} active customers × ₹${commissionSummary.technicianRate} this month`;
+      document.getElementById("pnlTechnicianCommissionDetail").textContent = `${commissionSummary.technicianActiveCustomers} active assigned users across ${commissionSummary.technicianCount} technicians`;
       const commissionWarning = document.getElementById("pnlCommissionWarning");
       if (commissionWarning) {
         const mismatch = round2(commissionSummary.agentLedgerCurrent - commissionSummary.agentCurrent);
@@ -7175,6 +7175,7 @@ const _refreshAll = refreshAllData;
 refreshAllData = async function () {
   await _refreshAll();
   await A.refresh();
+  await TECH.refresh();
   renderCustomers();
   renderDashboard();
   renderAccounts();

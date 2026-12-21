@@ -4102,42 +4102,49 @@ commit;
         showToast(done+" technician commission posted."+(failed.length ? " Failed: "+failed.join(" | ") : ""));
       }
       function paymentForm(technicianId) {
-        const months = [];
-        ledger().filter(r => r.entry_type === "commission" && (!technicianId || r.technician_id === technicianId))
-          .forEach(r => { const period=String(r.period_month).slice(0,10); if (!months.includes(period)) months.push(period); });
-        months.sort((a,b)=>b.localeCompare(a));
-        if (!months.length) return showToast("Payment se pehle technician ka monthly commission Post karein.");
-        const techOptions = profiles().map(p=>'<option value="'+esc(p.id)+'" '+(p.id===technicianId?'selected':'')+'>'+esc(p.name)+'</option>').join("");
-        const options = () => {
-          const chosen = document.querySelector('[data-tech-payment-form] [name="technician_id"]')?.value || technicianId;
-          return months.filter(period=>currentSummary(chosen,period).due>0)
-            .map(period=>'<option value="'+period+'">'+esc(monthName(period))+' · Due '+money(currentSummary(chosen,period).due)+'</option>').join("");
-        };
+        const availableTechs = profiles().filter(p => ledger().some(r =>
+          r.technician_id === p.id && r.entry_type === "commission" &&
+          currentSummary(p.id, String(r.period_month).slice(0,10)).due > 0
+        ));
+        const selectedId = technicianId || (availableTechs[0] && availableTechs[0].id);
+        if (!selectedId || !availableTechs.length) return showToast("Payment ke liye kisi technician ka posted aur unpaid commission nahi mila.");
+        const periodsFor = id => [...new Set(ledger()
+          .filter(r => r.entry_type === "commission" && r.technician_id === id)
+          .map(r => String(r.period_month).slice(0,10)))]
+          .sort((a,b)=>b.localeCompare(a))
+          .filter(period => currentSummary(id,period).due > 0);
+        const periodOptions = id => periodsFor(id).map(period =>
+          '<option value="' + esc(period) + '">' + esc(monthName(period)) + ' · Due ' + money(currentSummary(id,period).due) + '</option>'
+        ).join("");
+        const techOptions = profiles().map(p =>
+          '<option value="' + esc(p.id) + '" ' + (p.id === selectedId ? "selected" : "") + '>' + esc(p.name) + '</option>'
+        ).join("");
         const body =
-          '<label class="block text-sm font-semibold">Technician<select name="technician_id" class="fld mt-1" required>'+techOptions+'</select></label>' +
-          '<label class="block text-sm font-semibold">Commission month<select name="period_month" class="fld mt-1" required>'+options()+'</select></label>' +
+          '<label class="block text-sm font-semibold">Technician<select name="technician_id" class="fld mt-1" required>' + techOptions + '</select></label>' +
+          '<label class="block text-sm font-semibold">Commission month<select name="period_month" class="fld mt-1" required>' + periodOptions(selectedId) + '</select></label>' +
           '<label class="block text-sm font-semibold">Paid amount (₹)<input name="amount" class="fld mt-1" type="number" min="0.01" step="0.01" required></label>' +
-          '<label class="block text-sm font-semibold">Payment date<input name="entry_date" class="fld mt-1" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="'+today().slice(8,10)+"/"+today().slice(5,7)+"/"+today().slice(0,4)+'"></label>' +
+          '<label class="block text-sm font-semibold">Payment date<input name="entry_date" class="fld mt-1" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="' + today().slice(8,10) + "/" + today().slice(5,7) + "/" + today().slice(0,4) + '"></label>' +
           '<label class="block text-sm font-semibold">Note<input name="note" class="fld mt-1" maxlength="200" placeholder="Cash / UPI / Bank"></label>';
-        const m = modal("Technician payment",body,async values=>{
-          const s=currentSummary(values.technician_id,values.period_month);
-          const amount=Number(values.amount);
-          if(!s.commission) return modalError(m,"Is month ka commission pehle post karein.");
-          if(!Number.isFinite(amount)||amount<=0) return modalError(m,"Valid payment amount enter karein.");
-          if(amount>s.due+0.001) return modalError(m,"Payment remaining due "+money(s.due)+" se zyada nahi ho sakta.");
-          if(!/^\d{4}-\d{2}-\d{2}$/.test(values.entry_date||"")) return modalError(m,"Date DD/MM/YYYY format mein enter karein.");
-          const {error}=await supabaseClient.from(T.ledger).insert({
-            technician_id:values.technician_id,period_month:values.period_month,
-            entry_type:"payment",amount:amount,entry_date:values.entry_date,
-            note:String(values.note||"Technician commission payment").trim()
+        const m = modal("Technician payment", body, async values => {
+          const s = currentSummary(values.technician_id, values.period_month);
+          const amount = Number(values.amount);
+          if (!s.commission) return modalError(m,"Is month ka commission pehle post karein.");
+          if (!Number.isFinite(amount) || amount <= 0) return modalError(m,"Valid payment amount enter karein.");
+          if (amount > s.due + 0.001) return modalError(m,"Payment remaining due " + money(s.due) + " se zyada nahi ho sakta.");
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(values.entry_date || "")) return modalError(m,"Date DD/MM/YYYY format mein enter karein.");
+          const { error } = await supabaseClient.from(T.ledger).insert({
+            technician_id: values.technician_id, period_month: values.period_month,
+            entry_type: "payment", amount: amount, entry_date: values.entry_date,
+            note: String(values.note || "Technician commission payment").trim()
           });
-          if(error) return modalError(m,"Payment save nahi hui: "+error.message);
+          if (error) return modalError(m,"Payment save nahi hui: " + error.message);
           return true;
         });
-        m.querySelector('[name="technician_id"]').addEventListener("change",()=>{
-          const select=m.querySelector('[name="period_month"]');
-          const list=months.filter(period=>currentSummary(m.querySelector('[name="technician_id"]').value,period).due>0);
-          select.innerHTML=list.map(period=>'<option value="'+period+'">'+esc(monthName(period))+' · Due '+money(currentSummary(m.querySelector('[name="technician_id"]').value,period).due)+'</option>').join("");
+        m.querySelector('[name="technician_id"]').addEventListener("change", event => {
+          const list = periodsFor(event.target.value);
+          m.querySelector('[name="period_month"]').innerHTML = list.map(period =>
+            '<option value="' + esc(period) + '">' + esc(monthName(period)) + ' · Due ' + money(currentSummary(event.target.value,period).due) + '</option>'
+          ).join("");
         });
       }
       function profileCard(p) {

@@ -3910,6 +3910,118 @@ commit;
       const target = new Date(dateStr + "T00:00:00");
       return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
     }
+
+    // ================= COMMISSION ACCOUNTING =================
+    function shanIndiaTodayISO() {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date());
+      const get = type => parts.find(p => p.type === type)?.value || "00";
+      return get("year") + "-" + get("month") + "-" + get("day");
+    }
+    function shanActiveCustomer(c) {
+      if (!c || !c.expiry_date || String(c.expiry_date).slice(0, 10) < shanIndiaTodayISO()) return false;
+      const status = String(c.status || "active").trim().toLowerCase();
+      return !["inactive", "blocked", "suspended", "disconnected", "terminated", "expired", "deleted"].includes(status);
+    }
+    function shanCommissionRangeIncludesMonth(monthKey, from, to) {
+      const fromMonth = from ? String(from).slice(0, 7) : "0000-00";
+      const toMonth = to ? String(to).slice(0, 7) : "9999-99";
+      return monthKey >= fromMonth && monthKey <= toMonth;
+    }
+    function shanTechnicianRate() {
+      const rate = Number(state.technicianCommissionSettings && state.technicianCommissionSettings.rate_per_customer);
+      return Number.isFinite(rate) && rate >= 0 ? rate : 50;
+    }
+    function shanActiveCustomerList() {
+      return (state.customers || []).filter(shanActiveCustomer);
+    }
+    function getCustomerCommissionCosts(customer) {
+      if (!shanActiveCustomer(customer)) return { agent: 0, technician: 0, total: 0 };
+      const agent = typeof window.shanAgentCommissionForCustomer === "function"
+        ? Number(window.shanAgentCommissionForCustomer(customer) || 0) : 0;
+      const technician = shanTechnicianRate();
+      return { agent: agent, technician: technician, total: agent + technician };
+    }
+    function getCommissionExpenseSummary(from, to) {
+      const currentMonth = shanIndiaTodayISO().slice(0, 7);
+      const includeCurrent = shanCommissionRangeIncludesMonth(currentMonth, from, to);
+      const agent = typeof window.shanGetAgentCommissionSummary === "function"
+        ? window.shanGetAgentCommissionSummary(from || "", to || "")
+        : { amount: 0, currentAmount: 0, historicalAmount: 0, activeUsers: 0, currentLedgerCredits: 0 };
+      const activeCustomers = shanActiveCustomerList().length;
+      const currentTechPeriod = currentMonth + "-01";
+      const currentTechRecord = (state.technicianCommissionLedger || []).find(r =>
+        r.entry_type === "commission" && String(r.period_month).slice(0, 10) === currentTechPeriod
+      );
+      const historicalTechRows = (state.technicianCommissionLedger || []).filter(r =>
+        r.entry_type === "commission" &&
+        String(r.period_month).slice(0, 7) !== currentMonth &&
+        shanCommissionRangeIncludesMonth(String(r.period_month).slice(0, 7), from, to)
+      );
+      const historicalTechnician = historicalTechRows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+      const currentTechnician = currentTechRecord
+        ? Number(currentTechRecord.amount || 0)
+        : activeCustomers * shanTechnicianRate();
+      const technician = historicalTechnician + (includeCurrent ? currentTechnician : 0);
+      return {
+        agent: Number(agent.amount || 0),
+        agentCurrent: Number(agent.currentAmount || 0),
+        agentActiveUsers: Number(agent.activeUsers || 0),
+        agentLedgerCurrent: Number(agent.currentLedgerCredits || 0),
+        technician: technician,
+        technicianCurrent: includeCurrent ? currentTechnician : 0,
+        technicianActiveCustomers: activeCustomers,
+        technicianRate: shanTechnicianRate(),
+        technicianPosted: !!currentTechRecord,
+        technicianHistoryRows: historicalTechRows,
+        agentHistoryRows: agent.historicalRows || [],
+        includesCurrentMonth: includeCurrent
+      };
+    }
+    function getCommissionExpenseReportRows(from, to) {
+      const summary = getCommissionExpenseSummary(from, to);
+      const rows = [];
+      const pushExpense = (date, category, amount, note) => {
+        const value = Number(amount || 0);
+        if (!(value > 0)) return;
+        rows.push({
+          date: String(date || shanIndiaTodayISO()).slice(0, 10),
+          category: category,
+          amount: value,
+          gst_rate: 0,
+          gst_mode: "INCLUSIVE",
+          base_amount: value,
+          gst_amount: 0,
+          tower_id: null,
+          note: note,
+          type: "Expense"
+        });
+      };
+      (summary.agentHistoryRows || []).forEach(r =>
+        pushExpense(r.entry_date, "Agent Commission", r.amount, r.note || "Agent commission posted")
+      );
+      if (summary.includesCurrentMonth && summary.agentCurrent > 0) {
+        pushExpense(shanIndiaTodayISO().slice(0, 7) + "-01", "Agent Commission",
+          summary.agentCurrent, "Current active agent users commission (monthly estimate)");
+      }
+      (summary.technicianHistoryRows || []).forEach(r =>
+        pushExpense(r.period_month, "Technician Commission", r.amount, r.note || "Technician commission posted")
+      );
+      if (summary.includesCurrentMonth && summary.technicianCurrent > 0) {
+        const month = shanIndiaTodayISO().slice(0, 7) + "-01";
+        const note = summary.technicianPosted
+          ? "Technician commission monthly snapshot"
+          : (summary.technicianActiveCustomers + " active customers x Rs. " + summary.technicianRate + " (current month estimate)");
+        pushExpense(month, "Technician Commission", summary.technicianCurrent, note);
+      }
+      return rows;
+    }
+    function refreshTechnicianCommissionIfOpen() {
+      const panel = document.getElementById("tab-technician");
+      if (panel && !panel.classList.contains("hidden")) renderTechnicianCommission();
+    }
+
     // ================= AUTO RECORD CUSTOMER SALES & RECHARGE PURCHASE =================
     async function recordCustomerSalesAndPurchase({ custName, pppoe, planLabel, paid, rechargeAmt, gstRate, gstMode, towerId, dateStr, isRenewal }) {
       const g = calcGstBreakdown(paid, gstRate, gstMode);

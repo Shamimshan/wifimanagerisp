@@ -3800,166 +3800,497 @@ commit;
     }
 
     // ================= TECHNICIAN COMMISSION TAB =================
-    function technicianPeriodLabel(periodMonth) {
-      const parts = String(periodMonth || "").slice(0, 7).split("-");
-      if (parts.length !== 2) return String(periodMonth || "");
-      return new Date(Number(parts[0]), Number(parts[1]) - 1, 1)
-        .toLocaleString("en-IN", { month: "long", year: "numeric" });
-    }
-    function technicianPeriodRows(periodMonth) {
-      return (state.technicianCommissionLedger || []).filter(r =>
-        String(r.period_month).slice(0, 10) === String(periodMonth).slice(0, 10)
-      );
-    }
-    function technicianPeriodSummary(periodMonth) {
-      const rows = technicianPeriodRows(periodMonth);
-      const commission = rows.find(r => r.entry_type === "commission");
-      const payments = rows.filter(r => r.entry_type === "payment");
-      const paid = payments.reduce((sum, r) => sum + Number(r.amount || 0), 0);
-      const activeCount = commission ? Number(commission.active_customer_count || 0) : shanActiveCustomerList().length;
-      const rate = commission ? Number(commission.rate_per_customer || 0) : shanTechnicianRate();
-      const total = commission ? Number(commission.amount || 0) : activeCount * rate;
-      return { commission, payments, paid, due: Math.max(0, total - paid), total, activeCount, rate };
-    }
-    function renderTechnicianCommission() {
-      const host = document.getElementById("technicianCommissionContent");
-      if (!host) return;
-      if (window.__technicianCommissionLoadError) {
-        host.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-amber-200 text-sm text-amber-800">Technician commission database load error: '
-          + esc(window.__technicianCommissionLoadError) + '. Supabase migration, permissions ya admin login check karein.</div>';
-        return;
-      }
-      const today = shanIndiaTodayISO();
-      const currentPeriod = today.slice(0, 7) + "-01";
-      const current = technicianPeriodSummary(currentPeriod);
-      const posted = !!current.commission;
-      const name = state.technicianCommissionSettings?.technician_name || "Technician";
-      const rate = shanTechnicianRate();
-      const allRows = [...(state.technicianCommissionLedger || [])].sort((a, b) =>
-        String(b.entry_date || "").localeCompare(String(a.entry_date || "")) ||
-        String(b.created_at || "").localeCompare(String(a.created_at || ""))
-      );
-      const periodsForPayment = [...new Set(allRows
-        .filter(r => r.entry_type === "commission")
-        .map(r => String(r.period_month).slice(0, 10)))];
-      const payOptions = periodsForPayment.map(period => {
-        const item = technicianPeriodSummary(period);
-        return item.due > 0
-          ? '<option value="' + esc(period) + '">' + esc(technicianPeriodLabel(period)) + ' · Due ₹' + item.due.toLocaleString("en-IN") + '</option>'
-          : "";
-      }).join("");
-      const historyRows = allRows.length ? allRows.map(r => {
-        const isCommission = r.entry_type === "commission";
-        const detail = isCommission
-          ? Number(r.active_customer_count || 0) + ' active × ₹' + Number(r.rate_per_customer || 0)
-          : esc(r.note || "Technician payment");
-        return '<tr class="border-t border-slate-100">'
-          + '<td class="p-3 whitespace-nowrap">' + esc(r.entry_date || "") + '</td>'
-          + '<td class="p-3 whitespace-nowrap">' + esc(technicianPeriodLabel(r.period_month)) + '</td>'
-          + '<td class="p-3">' + (isCommission
-            ? '<span class="text-indigo-700 font-semibold">Commission expense</span>'
-            : '<span class="text-emerald-700 font-semibold">Payment</span>') + '</td>'
-          + '<td class="p-3">' + detail + '</td>'
-          + '<td class="p-3 text-right font-bold ' + (isCommission ? "text-indigo-700" : "text-emerald-700") + '">'
-          + (isCommission ? "" : "− ") + '₹' + Number(r.amount || 0).toLocaleString("en-IN") + '</td></tr>';
-      }).join("") : '<tr><td colspan="5" class="p-5 text-center text-slate-400">Abhi tak technician commission entry nahi hai.</td></tr>';
-
-      host.innerHTML = [
-        '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 num">',
-        '<div class="bg-white p-5 rounded-2xl border border-cyan-200 shadow-sm"><div class="text-xs font-semibold text-cyan-700">Active customers this month</div><div class="text-3xl font-black text-cyan-700 mt-1">' + current.activeCount + '</div><div class="text-[11px] text-slate-500 mt-1">Valid expiry + account active</div></div>',
-        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><div class="text-xs font-semibold text-slate-600">Rate per active customer</div><div class="text-3xl font-black text-slate-900 mt-1">₹' + rate.toLocaleString("en-IN") + '</div><div class="text-[11px] text-slate-500 mt-1">Monthly technician rate</div></div>',
-        '<div class="bg-white p-5 rounded-2xl border border-indigo-200 shadow-sm"><div class="text-xs font-semibold text-indigo-700">Commission · ' + esc(technicianPeriodLabel(currentPeriod)) + '</div><div class="text-3xl font-black text-indigo-700 mt-1">₹' + current.total.toLocaleString("en-IN") + '</div><div class="text-[11px] text-slate-500 mt-1">' + current.activeCount + ' active × ₹' + current.rate + (posted ? ' · Posted snapshot' : ' · Estimate until posted') + '</div></div>',
-        '<div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm"><div class="text-xs font-semibold text-amber-700">Pending technician payment</div><div class="text-3xl font-black text-amber-700 mt-1">₹' + current.due.toLocaleString("en-IN") + '</div><div class="text-[11px] text-slate-500 mt-1">Paid: ₹' + current.paid.toLocaleString("en-IN") + '</div></div>',
-        '</div>',
-        '<div class="grid grid-cols-1 xl:grid-cols-2 gap-5">',
-        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"><h3 class="font-bold text-slate-900">Technician commission settings</h3>',
-        '<label class="block text-xs font-semibold text-slate-600">Technician / recipient name<input id="techCommissionName" maxlength="100" value="' + esc(name) + '" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"></label>',
-        '<label class="block text-xs font-semibold text-slate-600">Monthly commission per active customer (₹)<input id="techCommissionRate" type="number" min="0" max="100000" step="0.01" value="' + rate + '" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"></label>',
-        '<button type="button" onclick="saveTechnicianCommissionSettings()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold">Save Technician Settings</button>',
-        '<p class="text-[11px] text-slate-500">Rate change sirf un months par apply hoga jinka commission abhi post nahi hua. Posted months ka snapshot change nahi hoga.</p></div>',
-        '<div class="bg-white p-5 rounded-2xl border border-cyan-200 shadow-sm space-y-3"><h3 class="font-bold text-slate-900">Current month commission</h3>',
-        '<div class="text-sm text-slate-600">' + esc(technicianPeriodLabel(currentPeriod)) + ' · ' + current.activeCount + ' active customers × ₹' + current.rate + '</div>',
-        (posted
-          ? '<div class="rounded-xl bg-emerald-50 text-emerald-800 px-3 py-2 text-sm font-semibold">Commission already posted: ₹' + current.total.toLocaleString("en-IN") + '. This month cannot be posted twice.</div>'
-          : '<div class="rounded-xl bg-cyan-50 text-cyan-900 px-3 py-2 text-sm">Unposted estimate: ₹' + current.total.toLocaleString("en-IN") + '. Posting creates this month\'s one-time expense snapshot.</div>'),
-        '<button type="button" onclick="postTechnicianCommission()" ' + (posted || !current.activeCount || current.total <= 0 ? "disabled" : "") + ' class="px-4 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 disabled:opacity-40 text-white text-sm font-bold">Post ' + esc(technicianPeriodLabel(currentPeriod)) + ' Commission</button>',
-        '<p class="text-[11px] text-slate-500">Commission profit mein post hote hi expense count hota hai. Payment entry sirf outstanding due ko kam karegi; profit ko dobara reduce nahi karegi.</p></div>',
-        '</div>',
-        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"><h3 class="font-bold text-slate-900">Record technician payment</h3>',
-        (payOptions
-          ? '<form id="techCommissionPaymentForm" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">'
-            + '<label class="block text-xs font-semibold text-slate-600">Commission month<select id="techCommissionPayMonth" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm">' + payOptions + '</select></label>'
-            + '<label class="block text-xs font-semibold text-slate-600">Paid amount (₹)<input id="techCommissionPayAmount" type="number" min="0.01" step="0.01" required class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" placeholder="Amount paid"></label>'
-            + '<label class="block text-xs font-semibold text-slate-600">Payment date<input id="techCommissionPayDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="' + today.slice(8,10) + '/' + today.slice(5,7) + '/' + today.slice(0,4) + '" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"></label>'
-            + '<label class="block text-xs font-semibold text-slate-600">Note (optional)<input id="techCommissionPayNote" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" placeholder="Cash / UPI / Bank"></label>'
-            + '<div class="sm:col-span-2 xl:col-span-4"><button class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Record Payment</button></div></form>'
-          : '<p class="text-sm text-slate-500">Payment record karne ke liye pehle current month commission post karein.</p>'),
-        '</div>',
-        '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><div class="flex items-center justify-between gap-3 mb-3"><h3 class="font-bold text-slate-900">Technician commission ledger</h3><span class="text-xs text-slate-500">' + allRows.length + ' entries</span></div>',
-        '<div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Date</th><th class="p-3">Commission month</th><th class="p-3">Entry</th><th class="p-3">Calculation / Note</th><th class="p-3 text-right">Amount</th></tr></thead><tbody>' + historyRows + '</tbody></table></div></div>'
-      ].join("");
-
-      const paymentForm = document.getElementById("techCommissionPaymentForm");
-      if (paymentForm) paymentForm.addEventListener("submit", recordTechnicianPayment);
-    }
-    async function saveTechnicianCommissionSettings() {
-      if (!supabaseClient) return showToast("Admin Supabase session required hai.");
-      const name = document.getElementById("techCommissionName")?.value.trim() || "Technician";
-      const rate = Number(document.getElementById("techCommissionRate")?.value);
-      if (!Number.isFinite(rate) || rate < 0 || rate > 100000) return showToast("Commission rate 0 se 100000 ke beech valid amount hona chahiye.");
-      const { error } = await supabaseClient.from("technician_commission_settings").upsert({
-        id: "default", technician_name: name, rate_per_customer: rate, updated_at: new Date().toISOString()
-      });
-      if (error) return showToast("Technician settings save nahi hui: " + error.message);
-      await refreshAllData();
-      renderTechnicianCommission();
-      showToast("Technician commission settings save ho gayi.");
-    }
-    async function postTechnicianCommission() {
-      if (!supabaseClient) return showToast("Admin Supabase session required hai.");
-      const today = shanIndiaTodayISO();
-      const periodMonth = today.slice(0, 7) + "-01";
-      const already = technicianPeriodRows(periodMonth).find(r => r.entry_type === "commission");
-      if (already) return showToast("Is month ka Technician Commission pehle hi post ho chuka hai.");
-      const activeCount = shanActiveCustomerList().length;
-      const rate = shanTechnicianRate();
-      const amount = activeCount * rate;
-      if (!activeCount || amount <= 0) return showToast("Abhi koi active customer nahi ya commission rate 0 hai.");
-      const row = {
-        period_month: periodMonth, entry_type: "commission", active_customer_count: activeCount,
-        rate_per_customer: rate, amount: amount, entry_date: today,
-        note: technicianPeriodLabel(periodMonth) + " Technician Commission (" + activeCount + " active × ₹" + rate + ")"
+    // ================= MULTI-TECHNICIAN COMMISSION MODULE =================
+    const TECH = (() => {
+      const T = { profiles: "technician_profiles", users: "technician_users", ledger: "technician_commission_ledger" };
+      const X = { sub: "overview", q: "", userFilter: "all", ledgerFilter: "all" };
+      let mergedUsers = [];
+      const $ = id => document.getElementById(id);
+      const profiles = () => state.technicianProfiles || [];
+      const rawUsers = () => state.technicianUsers || [];
+      const ledger = () => state.technicianCommissionLedger || [];
+      const profile = id => profiles().find(p => String(p.id) === String(id));
+      const money = n => "₹" + Number(n || 0).toLocaleString("en-IN");
+      const uid = prefix => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const today = () => shanIndiaTodayISO();
+      const currentPeriod = () => today().slice(0, 7) + "-01";
+      const monthName = period => {
+        const a = String(period || "").slice(0, 7).split("-");
+        return a.length === 2 ? new Date(Number(a[0]), Number(a[1]) - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" }) : String(period || "");
       };
-      const { error } = await supabaseClient.from("technician_commission_ledger").insert(row);
-      if (error) {
-        if (error.code === "23505") return showToast("Commission is month ke liye pehle hi post ho chuka hai. Refresh karke check karein.");
-        return showToast("Technician commission post nahi hua: " + error.message);
+      const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+      const activeCustomer = customer => {
+        if (!customer || !customer.expiry_date || String(customer.expiry_date).slice(0,10) < today()) return false;
+        const status = String(customer.status || "active").trim().toLowerCase();
+        return !["inactive","blocked","suspended","disconnected","terminated","expired","deleted"].includes(status);
+      };
+      const findCustomer = pppoe => {
+        const key = String(pppoe || "").trim().toLowerCase();
+        return key ? (state.customers || []).find(c => String(c.pppoe_username || "").trim().toLowerCase() === key) : null;
+      };
+      function merge() {
+        mergedUsers = rawUsers().map(u => {
+          const customer = (u.customer_id && state.customers.find(c => String(c.id) === String(u.customer_id))) || findCustomer(u.pppoe_id);
+          return customer ? {
+            ...u,
+            customer_id: customer.id,
+            name: customer.name || u.name,
+            mobile: customer.phone || u.mobile,
+            address: customer.address || u.address,
+            tower_name: (customer.tower_id && getTowerName(customer.tower_id)) || u.tower_name,
+            status: activeCustomer(customer) ? "active" : "inactive",
+            linked: true
+          } : u;
+        });
       }
-      await refreshAllData();
-      renderTechnicianCommission();
-      showToast("Technician commission ₹" + amount.toLocaleString("en-IN") + " post ho gaya. Profit mein ek baar deduct hoga.");
-    }
-    async function recordTechnicianPayment(event) {
-      event.preventDefault();
-      if (!supabaseClient) return showToast("Admin Supabase session required hai.");
-      const periodMonth = document.getElementById("techCommissionPayMonth").value;
-      const summary = technicianPeriodSummary(periodMonth);
-      const amount = Number(document.getElementById("techCommissionPayAmount").value);
-      const paidDate = document.getElementById("techCommissionPayDate").value;
-      const note = document.getElementById("techCommissionPayNote").value.trim();
-      if (!summary.commission) return showToast("Is month ka commission pehle post karein.");
-      if (!Number.isFinite(amount) || amount <= 0) return showToast("Payment amount valid hona chahiye.");
-      if (amount > summary.due + 0.001) return showToast("Payment pending due se zyada nahi ho sakta.");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(paidDate)) return showToast("Payment date DD/MM/YYYY format mein valid enter karein.");
-      const { error } = await supabaseClient.from("technician_commission_ledger").insert({
-        period_month: periodMonth, entry_type: "payment", amount: amount, entry_date: paidDate,
-        note: note || "Technician commission payment"
-      });
-      if (error) return showToast("Technician payment record nahi hua: " + error.message);
-      await refreshAllData();
-      renderTechnicianCommission();
-      showToast("Technician payment ₹" + amount.toLocaleString("en-IN") + " record ho gaya.");
-    }
+      const usersFor = id => mergedUsers.filter(u => String(u.technician_id) === String(id));
+      const activeUsersFor = id => usersFor(id).filter(u => u.status === "active");
+      const periodRows = (id, period) => ledger().filter(r =>
+        String(r.technician_id) === String(id) && String(r.period_month).slice(0,10) === String(period).slice(0,10)
+      );
+      const postedCommission = (id, period) => periodRows(id, period).find(r => r.entry_type === "commission");
+      const rate = id => {
+        const v = Number((profile(id) || {}).rate || 0);
+        return Number.isFinite(v) && v >= 0 ? v : 0;
+      };
+      const stats = id => {
+        const assigned = usersFor(id), active = assigned.filter(u => u.status === "active").length;
+        const rows = ledger().filter(r => String(r.technician_id) === String(id));
+        const current = postedCommission(id, currentPeriod());
+        const historicCommission = rows.filter(r => r.entry_type === "commission" && String(r.period_month).slice(0,7) !== currentPeriod().slice(0,7))
+          .reduce((s,r) => s + Number(r.amount || 0), 0);
+        const currentCommission = current ? Number(current.amount || 0) : active * rate(id);
+        const commissionTotal = historicCommission + currentCommission;
+        const paid = rows.filter(r => r.entry_type === "payment").reduce((s,r) => s + Number(r.amount || 0), 0);
+        return {
+          total: assigned.length,
+          active: active,
+          inactive: assigned.length - active,
+          rate: rate(id),
+          monthly: currentCommission,
+          credit: rows.filter(r => r.entry_type === "commission").reduce((s,r) => s + Number(r.amount || 0), 0),
+          paid: paid,
+          due: Math.max(0, commissionTotal - paid),
+          posted: !!current
+        };
+      };
+      const statsAll = () => profiles().reduce((sum,p) => {
+        const s = stats(p.id);
+        sum.technicians++;
+        sum.totalUsers += s.total;
+        sum.activeUsers += s.active;
+        sum.monthly += s.monthly;
+        sum.due += s.due;
+        sum.paid += s.paid;
+        return sum;
+      }, { technicians:0, totalUsers:0, activeUsers:0, monthly:0, due:0, paid:0 });
+      window.shanGetTechnicianCommissionSummary = (from, to) => {
+        const month = today().slice(0,7);
+        const inRange = key => key >= (from ? String(from).slice(0,7) : "0000-00") && key <= (to ? String(to).slice(0,7) : "9999-99");
+        const includeCurrent = inRange(month);
+        const historicalRows = ledger().filter(r =>
+          r.entry_type === "commission" && String(r.period_month).slice(0,7) !== month &&
+          inRange(String(r.period_month).slice(0,7))
+        ).map(r => ({ ...r, technician_name: (profile(r.technician_id) || {}).name || "Technician" }));
+        const historicalAmount = historicalRows.reduce((s,r) => s + Number(r.amount || 0), 0);
+        const currentRows = includeCurrent ? profiles().map(p => {
+          const active = activeUsersFor(p.id).length;
+          const posted = postedCommission(p.id, currentPeriod());
+          const amount = posted ? Number(posted.amount || 0) : active * rate(p.id);
+          return {
+            technician_id: p.id,
+            technician_name: p.name,
+            period_month: currentPeriod(),
+            active_users: posted ? Number(posted.active_customer_count || 0) : active,
+            rate_per_customer: posted ? Number(posted.rate_per_customer || 0) : rate(p.id),
+            amount: amount,
+            posted: !!posted
+          };
+        }).filter(r => r.amount > 0) : [];
+        const currentAmount = currentRows.reduce((s,r) => s + Number(r.amount || 0), 0);
+        return {
+          amount: historicalAmount + currentAmount,
+          historicalAmount: historicalAmount,
+          currentAmount: currentAmount,
+          activeUsers: currentRows.reduce((s,r) => s + r.active_users, 0),
+          technicianCount: currentRows.length,
+          currentPosted: currentRows.every(r => r.posted),
+          historicalRows: historicalRows,
+          currentRows: currentRows
+        };
+      };
+      window.shanTechnicianCommissionForCustomer = customer => {
+        if (!customer) return 0;
+        const pppoe = String(customer.pppoe_username || "").trim().toLowerCase();
+        const user = mergedUsers.find(u =>
+          (customer.id && String(u.customer_id || "") === String(customer.id)) ||
+          (pppoe && String(u.pppoe_id || "").trim().toLowerCase() === pppoe)
+        );
+        if (!user || user.status !== "active") return 0;
+        return rate(user.technician_id);
+      };
+
+      const badge = status => '<span class="px-2 py-0.5 rounded-full text-xs font-bold ' +
+        (status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700") + '">' +
+        (status === "active" ? "Active" : "Inactive") + '</span>';
+      const btn = (cls,label,action) => '<button type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ' + cls + '" onclick="' + action + '">' + label + '</button>';
+      const empty = message => '<div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-slate-500">' + message + '</div>';
+
+      function modal(title, body, onSave) {
+        const m = document.createElement("div");
+        m.className = "fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto";
+        m.innerHTML = '<form class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-3 max-h-full overflow-y-auto">' +
+          '<h3 class="font-extrabold text-lg text-slate-900">' + title + '</h3>' + body +
+          '<p class="text-sm text-red-600 min-h-[1.2rem]" data-tech-error role="alert"></p>' +
+          '<div class="flex gap-2 justify-end"><button type="button" class="px-4 py-2 rounded-xl bg-slate-100 font-bold text-sm" data-tech-cancel>Cancel</button>' +
+          '<button class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-sm">Save</button></div></form>';
+        m.querySelector("[data-tech-cancel]").onclick = () => m.remove();
+        m.querySelector("form").onsubmit = async event => {
+          event.preventDefault();
+          const values = Object.fromEntries(new FormData(event.target));
+          const ok = await onSave(values, m);
+          if (ok === false) return;
+          m.remove();
+          await refreshAllData();
+          TECH.go(X.sub);
+          showToast("Technician record saved.");
+        };
+        document.body.appendChild(m);
+        return m;
+      }
+      const modalError = (m,msg) => { m.querySelector("[data-tech-error]").textContent = msg; return false; };
+
+      function profileForm(id) {
+        const p = profile(id) || {};
+        const body =
+          '<label class="block text-sm font-semibold">Technician name *<input name="name" maxlength="100" required value="' + esc(p.name || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Mobile number<input name="mobile" inputmode="tel" maxlength="20" value="' + esc(p.mobile || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Address / Area<input name="address" maxlength="200" value="' + esc(p.address || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Monthly commission per active customer (₹) *<input name="rate" type="number" min="0" max="100000" step="0.01" required value="' + Number(p.rate == null ? 50 : p.rate) + '" class="fld mt-1"></label>' +
+          '<p class="text-xs text-slate-500">Each technician can have a different monthly rate. Already-posted months keep their original rate and amount.</p>';
+        modal(id ? "Edit Technician" : "Add Technician", body, async values => {
+          const name = String(values.name || "").trim(), mobile = String(values.mobile || "").trim();
+          const amount = Number(values.rate);
+          if (!name) return modalError(m,"Technician name required hai.");
+          if (!Number.isFinite(amount) || amount < 0 || amount > 100000) return modalError(m,"Valid commission rate enter karein.");
+          const row = {
+            id: id || uid("tech_"),
+            name: name,
+            mobile: mobile,
+            address: String(values.address || "").trim() || null,
+            rate: amount
+          };
+          const { error } = await supabaseClient.from(T.profiles).upsert(row);
+          if (error) return modalError(m,"Technician save nahi hua: " + error.message);
+          return true;
+        });
+      }
+
+      function userForm(id, technicianId) {
+        const existing = id ? rawUsers().find(u => u.id === id) : null;
+        if (!profiles().length) return showToast("Pehle Add Technician karein.");
+        const options = profiles().map(p => '<option value="' + esc(p.id) + '" ' +
+          ((existing ? existing.technician_id : technicianId) === p.id ? "selected" : "") + '>' + esc(p.name) + '</option>').join("");
+        const alreadyAssigned = new Set(rawUsers().filter(u => !existing || u.id !== existing.id)
+          .map(u => String(u.customer_id || "").toLowerCase()).filter(Boolean));
+        const usedPppoe = new Set(rawUsers().filter(u => !existing || u.id !== existing.id)
+          .map(u => String(u.pppoe_id || "").trim().toLowerCase()));
+        const customerOptions = (state.customers || []).filter(customer => {
+          const assigned = alreadyAssigned.has(String(customer.id).toLowerCase()) ||
+            usedPppoe.has(String(customer.pppoe_username || "").trim().toLowerCase());
+          return customer.pppoe_username && !assigned;
+        }).map(customer => '<option value="' + esc(customer.pppoe_username) + '">' +
+          esc(customer.name) + ' · ' + esc(customer.pppoe_username) + '</option>').join("");
+        const body =
+          '<label class="block text-sm font-semibold">Technician *<select name="technician_id" required class="fld mt-1">' + options + '</select></label>' +
+          '<label class="block text-sm font-semibold">Customer PPPoE ID *<input name="pppoe_id" required maxlength="64" autocomplete="off" list="tech-customer-list" value="' + esc(existing && existing.pppoe_id || "") + '" class="fld mt-1 font-mono" placeholder="Enter or select PPPoE ID"></label>' +
+          '<datalist id="tech-customer-list">' + customerOptions + '</datalist>' +
+          '<p class="text-xs text-slate-500" data-tech-customer-hint>PPPoE ID se customer details automatic fill ho jayengi.</p>' +
+          '<label class="block text-sm font-semibold">Customer name *<input name="name" required maxlength="120" value="' + esc(existing && existing.name || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Mobile<input name="mobile" maxlength="20" value="' + esc(existing && existing.mobile || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Address / Village<input name="address" maxlength="200" value="' + esc(existing && existing.address || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Tower / Area<input name="tower_name" maxlength="100" value="' + esc(existing && existing.tower_name || "") + '" class="fld mt-1"></label>' +
+          '<label class="block text-sm font-semibold">Status (manual only if PPPoE customer record is not found)<select name="status" class="fld mt-1"><option value="active" ' + (!existing || existing.status === "active" ? "selected" : "") + '>Active</option><option value="inactive" ' + (existing && existing.status === "inactive" ? "selected" : "") + '>Inactive</option></select></label>';
+        const m = modal(id ? "Edit Technician User" : "Assign Customer to Technician", body, async values => {
+          const pppoe = String(values.pppoe_id || "").trim();
+          const name = String(values.name || "").trim();
+          if (!pppoe || !name) return modalError(m,"PPPoE ID aur customer name required hain.");
+          const key = pppoe.toLowerCase();
+          const duplicate = rawUsers().find(u => (!existing || u.id !== existing.id) && String(u.pppoe_id || "").trim().toLowerCase() === key);
+          if (duplicate) return modalError(m,"Ye PPPoE ID technician " + ((profile(duplicate.technician_id) || {}).name || "") + " ko pehle assign hai.");
+          const customer = findCustomer(pppoe);
+          const duplicateCustomer = customer && rawUsers().find(u => (!existing || u.id !== existing.id) &&
+            String(u.customer_id || "") === String(customer.id));
+          if (duplicateCustomer) return modalError(m,"Ye customer kisi doosre technician ko pehle assign hai.");
+          const assigned = profiles().some(p => p.id === values.technician_id);
+          if (!assigned) return modalError(m,"Valid technician select karein.");
+          const status = customer ? (activeCustomer(customer) ? "active" : "inactive") : values.status;
+          const row = {
+            id: existing ? existing.id : uid("tech_u_"),
+            technician_id: values.technician_id,
+            customer_id: customer ? customer.id : null,
+            pppoe_id: pppoe,
+            name: customer ? customer.name : name,
+            mobile: customer ? (customer.phone || values.mobile || null) : (values.mobile || null),
+            address: customer ? (customer.address || values.address || null) : (values.address || null),
+            tower_name: customer ? (customer.tower_id ? getTowerName(customer.tower_id) : (values.tower_name || null)) : (values.tower_name || null),
+            status: status
+          };
+          const { error } = await supabaseClient.from(T.users).upsert(row);
+          if (error) return modalError(m,"Customer assign nahi hua: " + error.message);
+          return true;
+        });
+        const pppoeInput = m.querySelector('[name="pppoe_id"]');
+        pppoeInput.addEventListener("input", () => {
+          const customer = findCustomer(pppoeInput.value);
+          const hint = m.querySelector("[data-tech-customer-hint]");
+          if (customer) {
+            m.querySelector('[name="name"]').value = customer.name || "";
+            m.querySelector('[name="mobile"]').value = customer.phone || "";
+            m.querySelector('[name="address"]').value = customer.address || "";
+            m.querySelector('[name="tower_name"]').value = customer.tower_id ? getTowerName(customer.tower_id) : "";
+            m.querySelector('[name="status"]').value = activeCustomer(customer) ? "active" : "inactive";
+            hint.textContent = "Customer found: " + customer.name + " · " + (activeCustomer(customer) ? "Active" : "Inactive");
+          } else hint.textContent = "Customer record nahi mila. Details manually enter kar sakte hain.";
+        });
+      }
+
+      function currentSummary(id, period) {
+        const rows = periodRows(id, period);
+        const commission = rows.find(r => r.entry_type === "commission");
+        const payments = rows.filter(r => r.entry_type === "payment");
+        const paid = payments.reduce((s,r) => s + Number(r.amount || 0), 0);
+        const active = commission ? Number(commission.active_customer_count || 0) : activeUsersFor(id).length;
+        const per = commission ? Number(commission.rate_per_customer || 0) : rate(id);
+        const total = commission ? Number(commission.amount || 0) : active * per;
+        return { commission, payments, paid, due: Math.max(0,total-paid), active, rate: per, total };
+      }
+      async function post(id) {
+        if (!supabaseClient) return showToast("Admin Supabase session required hai.");
+        const period = currentPeriod();
+        const current = currentSummary(id,period);
+        if (current.commission) return showToast("Is technician ka commission is month pehle post ho chuka hai.");
+        if (!current.active || !current.total) return showToast("Is technician ke paas abhi koi active assigned customer nahi hai.");
+        const row = {
+          technician_id:id, period_month:period, entry_type:"commission",
+          active_customer_count:current.active, rate_per_customer:current.rate,
+          amount:current.total, entry_date:today(),
+          note:monthName(period) + " Commission (" + current.active + " active × ₹" + current.rate + ")"
+        };
+        const { error } = await supabaseClient.from(T.ledger).insert(row);
+        if (error) return showToast(error.code === "23505" ? "Is technician ka monthly commission already posted hai." : "Commission post nahi hua: " + error.message);
+        await refreshAllData();
+        showToast("Commission " + money(current.total) + " post ho gaya.");
+      }
+      async function postAll() {
+        const targets = profiles().filter(p => {
+          const s = currentSummary(p.id,currentPeriod());
+          return !s.commission && s.active > 0 && s.total > 0;
+        });
+        if (!targets.length) return showToast("Kisi technician ka pending monthly commission nahi mila.");
+        let done=0, failed=[];
+        for (const p of targets) {
+          const s=currentSummary(p.id,currentPeriod());
+          const {error}=await supabaseClient.from(T.ledger).insert({
+            technician_id:p.id,period_month:currentPeriod(),entry_type:"commission",
+            active_customer_count:s.active,rate_per_customer:s.rate,amount:s.total,
+            entry_date:today(),note:monthName(currentPeriod())+" Commission ("+s.active+" active × ₹"+s.rate+")"
+          });
+          if(error) failed.push(p.name+": "+error.message); else done++;
+        }
+        await refreshAllData();
+        showToast(done+" technician commission posted."+(failed.length ? " Failed: "+failed.join(" | ") : ""));
+      }
+      function paymentForm(technicianId) {
+        const months = [];
+        ledger().filter(r => r.entry_type === "commission" && (!technicianId || r.technician_id === technicianId))
+          .forEach(r => { const period=String(r.period_month).slice(0,10); if (!months.includes(period)) months.push(period); });
+        months.sort((a,b)=>b.localeCompare(a));
+        if (!months.length) return showToast("Payment se pehle technician ka monthly commission Post karein.");
+        const techOptions = profiles().map(p=>'<option value="'+esc(p.id)+'" '+(p.id===technicianId?'selected':'')+'>'+esc(p.name)+'</option>').join("");
+        const options = () => {
+          const chosen = document.querySelector('[data-tech-payment-form] [name="technician_id"]')?.value || technicianId;
+          return months.filter(period=>currentSummary(chosen,period).due>0)
+            .map(period=>'<option value="'+period+'">'+esc(monthName(period))+' · Due '+money(currentSummary(chosen,period).due)+'</option>').join("");
+        };
+        const body =
+          '<label class="block text-sm font-semibold">Technician<select name="technician_id" class="fld mt-1" required>'+techOptions+'</select></label>' +
+          '<label class="block text-sm font-semibold">Commission month<select name="period_month" class="fld mt-1" required>'+options()+'</select></label>' +
+          '<label class="block text-sm font-semibold">Paid amount (₹)<input name="amount" class="fld mt-1" type="number" min="0.01" step="0.01" required></label>' +
+          '<label class="block text-sm font-semibold">Payment date<input name="entry_date" class="fld mt-1" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="'+today().slice(8,10)+"/"+today().slice(5,7)+"/"+today().slice(0,4)+'"></label>' +
+          '<label class="block text-sm font-semibold">Note<input name="note" class="fld mt-1" maxlength="200" placeholder="Cash / UPI / Bank"></label>';
+        const m = modal("Technician payment",body,async values=>{
+          const s=currentSummary(values.technician_id,values.period_month);
+          const amount=Number(values.amount);
+          if(!s.commission) return modalError(m,"Is month ka commission pehle post karein.");
+          if(!Number.isFinite(amount)||amount<=0) return modalError(m,"Valid payment amount enter karein.");
+          if(amount>s.due+0.001) return modalError(m,"Payment remaining due "+money(s.due)+" se zyada nahi ho sakta.");
+          if(!/^\d{4}-\d{2}-\d{2}$/.test(values.entry_date||"")) return modalError(m,"Date DD/MM/YYYY format mein enter karein.");
+          const {error}=await supabaseClient.from(T.ledger).insert({
+            technician_id:values.technician_id,period_month:values.period_month,
+            entry_type:"payment",amount:amount,entry_date:values.entry_date,
+            note:String(values.note||"Technician commission payment").trim()
+          });
+          if(error) return modalError(m,"Payment save nahi hui: "+error.message);
+          return true;
+        });
+        m.querySelector('[name="technician_id"]').addEventListener("change",()=>{
+          const select=m.querySelector('[name="period_month"]');
+          const list=months.filter(period=>currentSummary(m.querySelector('[name="technician_id"]').value,period).due>0);
+          select.innerHTML=list.map(period=>'<option value="'+period+'">'+esc(monthName(period))+' · Due '+money(currentSummary(m.querySelector('[name="technician_id"]').value,period).due)+'</option>').join("");
+        });
+      }
+      function profileCard(p) {
+        const s=stats(p.id);
+        return '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">' +
+          '<div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="font-extrabold text-slate-900 text-lg">'+esc(p.name)+'</h3>' +
+          '<p class="text-xs text-slate-500">'+esc(p.mobile||"Mobile not added")+' · '+money(s.rate)+'/active user/month</p>' +
+          (p.address?'<p class="text-xs text-slate-500 mt-1">'+esc(p.address)+'</p>':"")+'</div><span class="rounded-xl bg-cyan-50 text-cyan-700 px-3 py-1 text-xs font-bold">Technician</span></div>' +
+          '<div class="grid grid-cols-3 gap-2 text-center text-xs"><div class="rounded-xl bg-slate-50 p-2"><b class="text-base">'+s.total+'</b><br>Users</div>' +
+          '<div class="rounded-xl bg-emerald-50 p-2"><b class="text-base text-emerald-700">'+s.active+'</b><br>Active</div>' +
+          '<div class="rounded-xl bg-red-50 p-2"><b class="text-base text-red-700">'+s.inactive+'</b><br>Inactive</div></div>' +
+          '<div class="flex flex-wrap justify-between gap-2 text-sm"><span>Monthly: <b>'+money(s.monthly)+'</b></span><span>Pending: <b class="'+(s.due>0?"text-amber-600":"text-emerald-600")+'">'+money(s.due)+'</b></span></div>' +
+          '<div class="flex flex-wrap gap-1.5">'+
+          btn("bg-blue-600 text-white","Post commission","TECH.post('"+p.id+"')")+
+          btn("bg-emerald-600 text-white","Payment","TECH.payment('"+p.id+"')")+
+          btn("bg-slate-100 text-slate-800","+ User","TECH.userForm(null,'"+p.id+"')")+
+          btn("bg-cyan-50 text-cyan-800","View users","TECH.showUsers('"+p.id+"')")+
+          btn("bg-slate-100 text-slate-800","Edit","TECH.profileForm('"+p.id+"')")+
+          btn("bg-red-50 text-red-700","Delete","TECH.deleteProfile('"+p.id+"')")+
+          '</div></div>';
+      }
+      function renderOverview() {
+        const s=statsAll();
+        const cards=[
+          ["Technicians",s.technicians,"Registered profiles","text-slate-900"],
+          ["Assigned users",s.totalUsers,"All linked PPPoE customers","text-blue-700"],
+          ["Active users",s.activeUsers,"Expiry valid and active status","text-emerald-700"],
+          ["Monthly commission",money(s.monthly),"All technicians combined","text-indigo-700"],
+          ["Pending payments",money(s.due),"Unpaid earned commission","text-amber-700"]
+        ];
+        $("tech-body").innerHTML='<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">'+cards.map(x=>
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><div class="text-xs font-semibold text-slate-500">'+x[0]+'</div><div class="text-2xl font-black mt-1 '+x[3]+'">'+x[1]+'</div><div class="text-[11px] text-slate-500 mt-1">'+x[2]+'</div></div>'
+        ).join("")+'</div><div class="flex flex-wrap gap-2">'+btn("bg-blue-600 text-white","＋ Add Technician","TECH.profileForm()")+btn("bg-slate-900 text-white","Post all monthly commission","TECH.postAll()")+btn("bg-emerald-600 text-white","Record payment","TECH.payment()")+'</div>' +
+        '<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">'+(profiles().map(profileCard).join("")||empty("Pehle Add Technician se technician profile banayein."))+'</div>';
+      }
+      function renderTechnicians() {
+        $("tech-body").innerHTML='<div class="flex flex-wrap gap-2">'+btn("bg-blue-600 text-white !py-2 !px-4","＋ Add Technician","TECH.profileForm()")+btn("bg-slate-900 text-white !py-2 !px-4","Post all monthly commission","TECH.postAll()")+'</div>' +
+          '<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">'+(profiles().map(profileCard).join("")||empty("Abhi koi technician add nahi hai."))+'</div>';
+      }
+      function renderUsers() {
+        const list=mergedUsers.filter(u=>(X.userFilter==="all"||u.technician_id===X.userFilter)&&
+          (!X.q||[u.name,u.pppoe_id,u.mobile,u.tower_name,(profile(u.technician_id)||{}).name].join(" ").toLowerCase().includes(X.q)));
+        const select='<select class="fld max-w-xs" aria-label="Filter technician" onchange="TECH.userFilter=this.value;TECH.go(\'users\')"><option value="all">All technicians</option>'+
+          profiles().map(p=>'<option value="'+esc(p.id)+'" '+(X.userFilter===p.id?"selected":"")+'>'+esc(p.name)+'</option>').join("")+'</select>';
+        const rows=list.map(u=>'<tr class="border-t border-slate-100"><td class="p-3"><b>'+esc(u.name)+'</b>'+(u.linked?' <span title="Linked customer">🔗</span>':"")+
+          '<div class="text-xs text-slate-500">'+esc(u.mobile||"")+'</div></td><td class="p-3 font-mono text-xs">'+esc(u.pppoe_id)+'</td>'+
+          '<td class="p-3">'+esc((profile(u.technician_id)||{}).name||"—")+'</td><td class="p-3">'+esc(u.tower_name||"—")+'</td><td class="p-3">'+badge(u.status)+'</td>'+
+          '<td class="p-3 whitespace-nowrap">'+btn("bg-slate-100","Edit","TECH.userForm('"+u.id+"')")+btn("bg-red-50 text-red-700","Remove","TECH.deleteUser('"+u.id+"')")+'</td></tr>'
+        ).join("")||'<tr><td colspan="6" class="p-5 text-center text-slate-500">No technician user assigned.</td></tr>';
+        $("tech-body").innerHTML='<div class="flex flex-wrap gap-2 items-center"><input class="fld max-w-xs" placeholder="Search name, PPPoE, mobile, tower..." value="'+esc(X.q)+'" oninput="TECH.search(this.value)">'+select+
+          btn("bg-blue-600 text-white !py-2 !px-4","＋ Assign customer","TECH.userForm()")+'</div>'+
+          '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-0 overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Customer</th><th class="p-3">PPPoE ID</th><th class="p-3">Technician</th><th class="p-3">Tower / Area</th><th class="p-3">Status</th><th class="p-3">Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+      }
+      function renderLedger() {
+        const list=ledger().filter(r=>X.ledgerFilter==="all"||r.technician_id===X.ledgerFilter)
+          .sort((a,b)=>String(b.entry_date||"").localeCompare(String(a.entry_date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+        const select='<select class="fld max-w-xs" aria-label="Filter technician" onchange="TECH.ledgerFilter=this.value;TECH.go(\'ledger\')"><option value="all">All technicians</option>'+
+          profiles().map(p=>'<option value="'+esc(p.id)+'" '+(X.ledgerFilter===p.id?"selected":"")+'>'+esc(p.name)+'</option>').join("")+'</select>';
+        const rows=list.map(r=>{const commission=r.entry_type==="commission";return '<tr class="border-t border-slate-100"><td class="p-3 whitespace-nowrap">'+esc(r.entry_date)+'</td>'+
+          '<td class="p-3">'+esc((profile(r.technician_id)||{}).name||"—")+'</td><td class="p-3">'+esc(monthName(r.period_month))+'</td>'+
+          '<td class="p-3">'+(commission?'<span class="text-indigo-700 font-semibold">Commission</span>':'<span class="text-emerald-700 font-semibold">Payment</span>')+'</td>'+
+          '<td class="p-3">'+esc(r.note||"")+'</td><td class="p-3 text-right font-bold '+(commission?"text-indigo-700":"text-emerald-700")+'">'+(commission?"+":"−")+money(r.amount)+'</td>'+
+          '<td class="p-3">'+btn("bg-red-50 text-red-700","Delete","TECH.deleteEntry('"+r.id+"')")+'</td></tr>';}).join("")||
+          '<tr><td colspan="7" class="p-5 text-center text-slate-500">Koi commission ya payment entry nahi.</td></tr>';
+        $("tech-body").innerHTML='<div class="flex flex-wrap gap-2 items-center">'+select+
+          btn("bg-emerald-600 text-white !py-2 !px-4","＋ Payment","TECH.payment()")+
+          '</div><div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-0 overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Date</th><th class="p-3">Technician</th><th class="p-3">Month</th><th class="p-3">Entry</th><th class="p-3">Detail</th><th class="p-3 text-right">Amount</th><th class="p-3"></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+      }
+      function renderTowers() {
+        const groups={};
+        mergedUsers.forEach(u=>{const key=u.tower_name||"No tower";if(!groups[key])groups[key]={total:0,active:0,techs:new Set()};groups[key].total++;if(u.status==="active")groups[key].active++;groups[key].techs.add((profile(u.technician_id)||{}).name||"");});
+        $("tech-body").innerHTML='<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">'+(Object.entries(groups).map(([name,s])=>
+          '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5"><h3 class="font-bold text-slate-900">'+esc(name)+'</h3><div class="text-sm text-slate-600 mt-2">'+s.active+' active / '+s.total+' assigned users</div><div class="text-xs text-slate-500 mt-1">Technicians: '+esc(Array.from(s.techs).filter(Boolean).join(", "))+'</div></div>'
+        ).join("")||empty("Technician users assign karne ke baad tower breakdown dikhega."))+'</div>';
+      }
+      function downloadReport() {
+        const rows=[["Technician","Mobile","Total Users","Active","Inactive","Rate","Monthly Commission","Pending"]];
+        profiles().forEach(p=>{const s=stats(p.id);rows.push([p.name,p.mobile,s.total,s.active,s.inactive,s.rate,s.monthly,s.due]);});
+        const csv=rows.map(row=>row.map(value=>'"'+String(value==null?"":value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+        const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+        const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ShanWiFi_Technician_Report_"+today()+".csv";a.click();URL.revokeObjectURL(url);
+      }
+      function renderReports() {
+        const s=statsAll();
+        $("tech-body").innerHTML='<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">'+
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Technicians</div><div class="text-2xl font-black">'+s.technicians+'</div></div>'+
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Active assigned users</div><div class="text-2xl font-black text-emerald-700">'+s.activeUsers+'</div></div>'+
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Monthly commission</div><div class="text-2xl font-black text-indigo-700">'+money(s.monthly)+'</div></div>'+
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">Pending commission</div><div class="text-2xl font-black text-amber-700">'+money(s.due)+'</div></div></div>'+
+          '<div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-bold">Technician summary report</h3><p class="text-xs text-slate-500">Active count, rate, monthly commission aur pending balance.</p></div>'+btn("bg-blue-600 text-white !py-2 !px-4","Download CSV","TECH.downloadReport()")+'</div>'+
+          '<div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead class="bg-slate-50"><tr><th class="p-3 text-left">Technician</th><th class="p-3">Users</th><th class="p-3">Active</th><th class="p-3">Rate</th><th class="p-3">Monthly</th><th class="p-3">Pending</th></tr></thead><tbody>'+
+          profiles().map(p=>{const x=stats(p.id);return '<tr class="border-t"><td class="p-3 font-semibold">'+esc(p.name)+'</td><td class="p-3 text-center">'+x.total+'</td><td class="p-3 text-center">'+x.active+'</td><td class="p-3 text-center">'+money(x.rate)+'</td><td class="p-3 text-center">'+money(x.monthly)+'</td><td class="p-3 text-center">'+money(x.due)+'</td></tr>';}).join("")+
+          '</tbody></table></div></div>';
+      }
+
+      function go(sub) {
+        X.sub=sub||"overview";
+        const subs=[["overview","📊 Overview"],["technicians","🧑‍🔧 Technicians"],["users","📶 Users"],["ledger","📒 Ledger"],["towers","🗼 Towers"],["reports","📄 Reports"]];
+        $("tech-nav").innerHTML=subs.map(s=>'<button onclick="TECH.go(\''+s[0]+'\')" class="px-3.5 py-2 rounded-xl text-xs font-bold '+(s[0]===X.sub?"bg-blue-600 text-white":"bg-slate-100 text-slate-700")+'">'+s[1]+'</button>').join("");
+        if(window.__technicianCommissionLoadError){
+          $("tech-body").innerHTML=empty("Technician tables load nahi hue: "+esc(window.__technicianCommissionLoadError)+". Admin login aur Supabase permissions check karein.");
+          return;
+        }
+        merge();
+        if(X.sub==="overview")renderOverview();
+        else if(X.sub==="technicians")renderTechnicians();
+        else if(X.sub==="users")renderUsers();
+        else if(X.sub==="ledger")renderLedger();
+        else if(X.sub==="towers")renderTowers();
+        else if(X.sub==="reports")renderReports();
+      }
+      async function refresh() {
+        merge();
+        if(X.sub==="overview"||X.sub==="technicians"||X.sub==="users"||X.sub==="ledger"||X.sub==="towers"||X.sub==="reports") {
+          const panel=$("tab-technician");
+          if(panel && !panel.classList.contains("hidden")) go(X.sub);
+        }
+      }
+      async function deleteUser(id) {
+        const u=rawUsers().find(x=>x.id===id);if(!u)return;
+        if(!await appConfirm("Is technician se user assignment remove hoga. Customer record delete nahi hoga.",{title:"Remove technician user",confirmText:"Remove",danger:true}))return;
+        const {error}=await supabaseClient.from(T.users).delete().eq("id",id);
+        if(error)return showToast("User remove nahi hua: "+error.message);
+        await refreshAllData();go("users");showToast("Technician assignment remove ho gaya.");
+      }
+      async function deleteProfile(id) {
+        const p=profile(id);if(!p)return;
+        if(usersFor(id).length)return showToast("Pehle is technician ke assigned users doosre technician ko transfer ya remove karein.");
+        if(ledger().some(r=>r.technician_id===id))return showToast("Is technician ki commission/payment history maujood hai; profile delete nahi kar sakte.");
+        if(!await appConfirm(p.name+" technician profile permanently delete hoga.",{title:"Delete technician",confirmText:"Delete",danger:true}))return;
+        const {error}=await supabaseClient.from(T.profiles).delete().eq("id",id);
+        if(error)return showToast("Technician delete nahi hua: "+error.message);
+        await refreshAllData();go("technicians");showToast("Technician delete ho gaya.");
+      }
+      async function deleteEntry(id) {
+        const row=ledger().find(r=>r.id===id);if(!row)return;
+        if(row.entry_type==="commission"&&ledger().some(r=>r.entry_type==="payment"&&r.technician_id===row.technician_id&&r.period_month===row.period_month))
+          return showToast("Is commission ke against payment ho chuki hai. Pehle payment ledger resolve karein.");
+        if(!await appConfirm("Technician ledger entry delete karein?",{title:"Delete ledger entry",confirmText:"Delete",danger:true}))return;
+        const {error}=await supabaseClient.from(T.ledger).delete().eq("id",id);
+        if(error)return showToast("Ledger entry delete nahi hui: "+error.message);
+        await refreshAllData();go("ledger");showToast("Ledger entry delete ho gayi.");
+      }
+      return {
+        get sub(){return X.sub;},
+        get userFilter(){return X.userFilter;},set userFilter(v){X.userFilter=v;},
+        get ledgerFilter(){return X.ledgerFilter;},set ledgerFilter(v){X.ledgerFilter=v;},
+        go:go,refresh:refresh,profileForm:profileForm,userForm:userForm,post:post,postAll:postAll,payment:paymentForm,
+        search:v=>{X.q=String(v||"").toLowerCase();const old=$("tech-body");if(old)renderUsers();},
+        showUsers:id=>{X.userFilter=id;go("users");},
+        deleteUser:deleteUser,deleteProfile:deleteProfile,deleteEntry:deleteEntry,downloadReport:downloadReport
+      };
+    })();
 
     function switchTab(tabName) {
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));

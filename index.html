@@ -421,14 +421,17 @@ body{background-color:#eef3fa}
               <input id="custName" type="text" required placeholder="Customer Name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">PPPoE ID <span class="font-normal text-slate-400">(gaon chunein → auto ID)</span></label>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">PPPoE ID * <span class="font-normal text-slate-400">(Manual entry · unique ID)</span></label>
               <div class="relative mb-1.5">
-                <input id="custVillageSearch" oninput="vilPick()" onfocus="vilPick()" onblur="setTimeout(()=>document.getElementById('custVillageList').classList.add('hidden'),180)" autocomplete="off" placeholder="🔍 Gaon / code khojein (jaise Partawal)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs">
+                <input id="custVillageSearch" oninput="vilPick()" onfocus="vilPick()" onblur="setTimeout(()=>document.getElementById('custVillageList').classList.add('hidden'),180)" autocomplete="off" placeholder="🔍 Village / area (optional)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs">
                 <input type="hidden" id="custVillage">
                 <div id="custVillageList" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg text-xs"></div>
               </div>
-              <input id="custPppoe" type="text" oninput="checkPppoe()" autocomplete="off" placeholder="SZ-PRTCK-001" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono" />
-              <div id="custPppoeMsg" class="mt-1 text-[11px] font-semibold text-slate-400">Format: SZ-GAONCODE-001</div>
+              <div class="flex gap-2">
+                <input id="custPppoe" type="text" required maxlength="64" oninput="checkPppoe()" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Manually type PPPoE ID (e.g. 12345 or user@shan)" class="min-w-0 flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono" />
+                <button type="button" onclick="pppoeGenerate()" class="shrink-0 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold" title="Selected village ke liye optional ID suggestion">Suggest ID</button>
+              </div>
+              <div id="custPppoeMsg" class="mt-1 text-[11px] font-semibold text-slate-400">PPPoE ID manually type karein. Spaces allowed nahi; maximum 64 characters. Used ID dobara assign nahi hogi.</div>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mobile Number *</label>
@@ -4129,25 +4132,82 @@ commit;
     function vilChoose(code) {
       const v = villageByCode(code); if (!v) return;
       document.getElementById("custVillage").value = code;
-      document.getElementById("custVillageSearch").value = `${v.olt_code} — ${v.name_en}`;
+      document.getElementById("custVillageSearch").value = v.olt_code + " — " + v.name_en;
       document.getElementById("custVillageList").classList.add("hidden");
-      pppoeGenerate();
+      checkPppoe();
     }
-    function pppoeGenerate() {
-      const v = villageByCode(document.getElementById("custVillage").value); if (!v) return;
-      document.getElementById("custPppoe").value = nextPppoeId(v); checkPppoe();
+    let pppoeCheckSequence = 0;
+    let pppoeCheckTimer = null;
+    function pppoeInputMessage(cls, message, input, status) {
+      if (!input) return;
+      const msg = document.getElementById("custPppoeMsg");
+      if (msg) { msg.className = "mt-1 text-[11px] font-semibold " + cls; msg.textContent = message; }
+      input.classList.toggle("border-red-500", status === "bad");
+      input.classList.toggle("border-emerald-500", status === "ok");
     }
-    function checkPppoe() {
-      const inp = document.getElementById("custPppoe"), msg = document.getElementById("custPppoeMsg"); if (!inp || !msg) return;
-      const val = inp.value.trim();
-      const set = (cls, t, ring) => { msg.className = "mt-1 text-[11px] font-semibold " + cls; msg.textContent = t; inp.classList.toggle("border-red-500", ring === "bad"); inp.classList.toggle("border-emerald-500", ring === "ok"); };
-      if (!val) return set("text-slate-400", "Format: SZ-GAONCODE-001", "");
-      const o = findPppoeOwner(val);
-      if (o) return set("text-red-600", `❌ Duplicate! Ye ID pehle se use me hai — ${o.name} (${o.phone || "—"})`, "bad");
-      const mt = val.toUpperCase().match(PPPOE_RE);
-      if (!mt) return set("text-amber-600", "✅ Unique hai, par standard format (SZ-PRTCK-001) nahi hai", "ok");
-      if (!villageByCode(mt[1])) return set("text-amber-600", `✅ Unique hai, par code ${mt[1]} villages list me nahi hai`, "ok");
-      set("text-emerald-600", "✅ Available — ye ID abhi kisi ke paas nahi hai", "ok"); pppoeUsedCheck(val, set);
+    async function validatePppoeForSave(rawValue, excludeCustomerId) {
+      const value = String(rawValue || "").trim();
+      if (!value) return { ok: false, message: "PPPoE ID required hai. ID manually type karein." };
+      if (!/^[\x21-\x7E]{1,64}$/.test(value)) return { ok: false, message: "PPPoE ID 1–64 characters ka ho; spaces/control characters allowed nahi hain." };
+      const localOwner = findPppoeOwner(value, excludeCustomerId);
+      if (localOwner) return { ok: false, duplicate: true, message: "❌ PPPoE ID pehle se " + localOwner.name + " ke paas hai." };
+      if (!supabaseClient) return { ok: false, message: "PPPoE uniqueness check ke liye Supabase connection required hai." };
+      try {
+        const key = value.toLowerCase();
+        const results = await Promise.all([
+          supabaseClient.from("pppoe_registry").select("pppoe_id, owner_id, owner_name").eq("pppoe_key", key).maybeSingle(),
+          supabaseClient.from("pppoe_ids_used").select("pppoe_id, customer_id").eq("pppoe_id", value.toUpperCase()).maybeSingle()
+        ]);
+        const registryResult = results[0], usedResult = results[1];
+        if (registryResult.error) return { ok: false, message: "PPPoE registry verify nahi ho paayi: " + registryResult.error.message };
+        if (usedResult.error) return { ok: false, message: "Used PPPoE IDs verify nahi ho paayin: " + usedResult.error.message };
+        const registryOwner = registryResult.data;
+        if (registryOwner && String(registryOwner.owner_id) !== String(excludeCustomerId || "")) {
+          const who = registryOwner.owner_name ? " (" + registryOwner.owner_name + ")" : "";
+          return { ok: false, duplicate: true, message: "❌ Ye PPPoE ID pehle use/reserve ho chuki hai" + who + ". Delete hone ke baad bhi reuse nahi hogi." };
+        }
+        const historical = usedResult.data;
+        if (historical && String(historical.customer_id || "") !== String(excludeCustomerId || "")) {
+          return { ok: false, duplicate: true, message: "❌ Ye PPPoE ID pehle use ho chuki hai. Delete hone ke baad bhi reuse nahi hogi." };
+        }
+        return { ok: true, value: value };
+      } catch (error) {
+        return { ok: false, message: "PPPoE duplicate verification fail hui: " + (error && error.message ? error.message : String(error)) };
+      }
+    }
+    function checkPppoe(excludeCustomerId) {
+      const inp = document.getElementById("custPppoe"); if (!inp) return;
+      const value = inp.value.trim();
+      const seq = ++pppoeCheckSequence;
+      if (pppoeCheckTimer) clearTimeout(pppoeCheckTimer);
+      if (!value) return pppoeInputMessage("text-slate-400", "PPPoE ID manually type karein. Spaces allowed nahi; maximum 64 characters.", inp, "");
+      if (!/^[\x21-\x7E]{1,64}$/.test(value)) return pppoeInputMessage("text-red-600", "❌ 1–64 printable characters use karein; spaces allowed nahi hain.", inp, "bad");
+      const localOwner = findPppoeOwner(value, excludeCustomerId);
+      if (localOwner) return pppoeInputMessage("text-red-600", "❌ Duplicate! " + localOwner.name + " ke paas ye ID hai.", inp, "bad");
+      pppoeInputMessage("text-slate-500", "Database mein uniqueness check ho rahi hai…", inp, "");
+      pppoeCheckTimer = setTimeout(async () => {
+        const result = await validatePppoeForSave(value, excludeCustomerId);
+        if (seq !== pppoeCheckSequence || inp.value.trim() !== value) return;
+        if (result.ok) pppoeInputMessage("text-emerald-600", "✅ Available — database mein bhi unique hai.", inp, "ok");
+        else pppoeInputMessage("text-red-600", result.message, inp, "bad");
+      }, 350);
+    }
+    async function pppoeGenerate() {
+      const v = villageByCode(document.getElementById("custVillage").value);
+      if (!v) return showToast("Optional Suggest ID ke liye pehle village select karein. Manual ID bina village ke bhi daal sakte hain.");
+      const input = document.getElementById("custPppoe");
+      let serial = villageNextSerial(v);
+      for (let attempt = 0; attempt < 1000; attempt++, serial++) {
+        const candidate = "SZ-" + v.olt_code + "-" + String(serial).padStart(3, "0");
+        const result = await validatePppoeForSave(candidate);
+        if (result.ok) {
+          input.value = result.value;
+          checkPppoe();
+          return showToast("Unique ID suggestion field mein bhar di gayi. Save se pehle aap ise edit bhi kar sakte hain.");
+        }
+        if (!result.duplicate) return showToast(result.message);
+      }
+      showToast("Is village ke liye free suggestion nahi mili. PPPoE ID manually type karein.");
     }
     function vilSuggest() {
       if (vilEditId) return;
@@ -4277,9 +4337,11 @@ commit;
     // ================= CUSTOMERS =================    // ================= CUSTOMERS =================
     document.getElementById("customerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      { const pid = document.getElementById("custPppoe").value.trim(); const o = pid && findPppoeOwner(pid); if (o) return showToast(`❌ PPPoE ID "${pid}" pehle se use me hai (${o.name}). Naya ID chunein.`); }
+      const pppoeValidation = await validatePppoeForSave(document.getElementById("custPppoe").value);
+      if (!pppoeValidation.ok) { document.getElementById("custPppoe").focus(); return showToast(pppoeValidation.message); }
       const custName = document.getElementById("custName").value.trim();
-      const pppoe = document.getElementById("custPppoe").value.trim();
+      const pppoe = pppoeValidation.value;
+      document.getElementById("custPppoe").value = pppoe;
       const paid = Number(document.getElementById("custPaid").value || 0);
       const rechargeAmt = Number(document.getElementById("custPrice").value || 0);
       const due = Number(document.getElementById("custDue").value || 0);
@@ -4313,7 +4375,10 @@ commit;
         expiry_date: document.getElementById("custExpiry").value
       };
       const { error } = await supabaseClient.from("customers").insert([payload]);
-      if (error) return showToast(error.message);
+      if (error) {
+        if (error.code === "23505" || /pppoe_id_used_before|duplicate key/i.test(error.message || "")) return showToast("❌ Ye PPPoE ID kisi aur customer ko pehle hi assign/reserve ho chuki hai. Dusri ID use karein.");
+        return showToast(error.message);
+      }
       await recordCustomerSalesAndPurchase({
         custName,
         pppoe,
@@ -4768,7 +4833,7 @@ commit;
         document.getElementById("editModalTitle").textContent = "Edit Customer, Sales, Purchase & GST";
         container.innerHTML = `
           <div><label class="block font-semibold mb-1">Customer Name *</label><input name="name" required value="${esc(c.name)}" class="w-full px-3 py-2 border rounded-xl" /></div>
-          <div><label class="block font-semibold mb-1">PPPoE ID</label><input name="pppoe_username" value="${esc(c.pppoe_username || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div><label class="block font-semibold mb-1">PPPoE ID *</label><input name="pppoe_username" required maxlength="64" autocomplete="off" value="${esc(c.pppoe_username || "")}" class="w-full px-3 py-2 border rounded-xl font-mono" /><p class="text-[11px] text-slate-500 mt-1">Manual ID allowed. Duplicate / previously used IDs are blocked.</p></div>
           <div><label class="block font-semibold mb-1">Mobile Number *</label><input name="phone" required value="${esc(c.phone)}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Aadhaar Number</label><input name="aadhaar_number" value="${esc(c.aadhaar_number || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Address / Village</label><input name="address" value="${esc(c.address || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
@@ -4885,7 +4950,11 @@ commit;
       const id = document.getElementById("editId").value;
       const fd = new FormData(e.target);
       const raw = Object.fromEntries(fd.entries());
-      if (entity === "customers" && raw.pppoe_username && raw.pppoe_username.trim()) { const o = findPppoeOwner(raw.pppoe_username, id); if (o) return showToast(`❌ PPPoE ID "${raw.pppoe_username.trim()}" pehle se use me hai (${o.name}).`); }
+      if (entity === "customers") {
+        const pppoeValidation = await validatePppoeForSave(raw.pppoe_username, id);
+        if (!pppoeValidation.ok) return showToast(pppoeValidation.message);
+        raw.pppoe_username = pppoeValidation.value;
+      }
       let payload = {};
       if (entity === "towers") {
         payload = {
@@ -4975,7 +5044,10 @@ commit;
         };
       }
       const { error } = await supabaseClient.from(entity).update(payload).eq("id", id);
-      if (error) return showToast(error.message);
+      if (error) {
+        if (entity === "customers" && (error.code === "23505" || /pppoe_id_used_before|duplicate key/i.test(error.message || ""))) return showToast("❌ Ye PPPoE ID pehle hi assign/reserve hai. Dusri ID use karein.");
+        return showToast(error.message);
+      }
       closeEditModal();
       showToast("Updated successfully!");
       refreshAllData();
@@ -6555,16 +6627,7 @@ async function vilImport(inp, replace) {
 }
 </script>
 
-<script>
-async function pppoeUsedCheck(val, set) {
-  try {
-    const { data } = await supabaseClient.from('pppoe_ids_used').select('customer_id').eq('pppoe_id', val.toUpperCase()).maybeSingle();
-    const inp = document.getElementById('custPppoe');
-    if (data && !state.customers.some(c => c.id === data.customer_id) && inp && inp.value.trim() === val)
-      set('text-red-600', '❌ Ye ID pehle use ho chuki hai (customer delete hone ke baad bhi dobara nahi milti)', 'bad');
-  } catch (e) {}
-}
-</script>
+
 <style id="shan-action-ux-style">
   #shanConfirmLayer{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,10,24,.62);backdrop-filter:blur(3px)}
   #shanConfirmCard{width:min(100%,460px);background:#fff;border:1px solid #dbe5f3;border-radius:18px;box-shadow:0 24px 80px rgba(2,10,24,.35);padding:22px;color:#0f172a}

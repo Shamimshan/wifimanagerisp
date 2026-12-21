@@ -77,6 +77,107 @@ body{background-color:#eef3fa}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script id="shan-dmy-date-adapter">
+(function () {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  if (!descriptor || !descriptor.get || !descriptor.set) return;
+  const nativeGet = descriptor.get, nativeSet = descriptor.set;
+  function parseDate(value) {
+    const s = String(value == null ? "" : value).trim();
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      const y = +m[1], mo = +m[2], d = +m[3], check = new Date(Date.UTC(y, mo - 1, d));
+      return check.getUTCFullYear() === y && check.getUTCMonth() === mo - 1 && check.getUTCDate() === d ? s : null;
+    }
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return null;
+    const d = +m[1], mo = +m[2], y = +m[3], check = new Date(Date.UTC(y, mo - 1, d));
+    return check.getUTCFullYear() === y && check.getUTCMonth() === mo - 1 && check.getUTCDate() === d
+      ? String(y).padStart(4, "0") + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0") : null;
+  }
+  function asDmy(value) {
+    const iso = parseDate(value);
+    if (!iso) return String(value == null ? "" : value);
+    const p = iso.split("-");
+    return p[2] + "/" + p[1] + "/" + p[0];
+  }
+  function mask(value) {
+    const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
+    return digits.slice(0, 2) + (digits.length > 2 ? "/" + digits.slice(2, 4) : "") + (digits.length > 4 ? "/" + digits.slice(4, 8) : "");
+  }
+  function invalid(input) {
+    const raw = nativeGet.call(input).trim(), iso = parseDate(raw), bad = !!raw && !iso;
+    input.setCustomValidity(bad ? "Date DD/MM/YYYY format mein likhein, jaise 27/12/2026. Valid date enter karein." : "");
+    return bad;
+  }
+  Object.defineProperty(HTMLInputElement.prototype, "value", {
+    configurable: true, enumerable: descriptor.enumerable,
+    get: function () {
+      const raw = nativeGet.call(this);
+      return this.dataset && this.dataset.dateFormat === "dmy" ? (parseDate(raw) || raw) : raw;
+    },
+    set: function (value) {
+      if (this.dataset && this.dataset.dateFormat === "dmy") {
+        const raw = String(value == null ? "" : value);
+        nativeSet.call(this, raw === "" ? "" : asDmy(raw));
+      } else nativeSet.call(this, value);
+    }
+  });
+  function bindForm(form) {
+    if (!form || form.dataset.shanDmyBound === "1") return;
+    form.dataset.shanDmyBound = "1";
+    form.addEventListener("formdata", function (event) {
+      form.querySelectorAll('input[data-date-format="dmy"][name]').forEach(function (input) {
+        const raw = nativeGet.call(input).trim(), iso = parseDate(raw);
+        if (raw && iso) event.formData.set(input.name, iso);
+      });
+    });
+  }
+  function scan(root) {
+    if (!root) return;
+    if (root.nodeType === 1 && root.tagName === "FORM") bindForm(root);
+    if (root.querySelectorAll) root.querySelectorAll("form").forEach(bindForm);
+  }
+  document.addEventListener("input", function (event) {
+    const input = event.target;
+    if (!input || !input.dataset || input.dataset.dateFormat !== "dmy") return;
+    const before = nativeGet.call(input), start = input.selectionStart == null ? before.length : input.selectionStart;
+    const countBefore = before.slice(0, start).replace(/\D/g, "").length, formatted = mask(before);
+    if (formatted !== before) {
+      nativeSet.call(input, formatted);
+      let pos = 0, seen = 0;
+      while (pos < formatted.length && seen < countBefore) { if (/\d/.test(formatted[pos])) seen++; pos++; }
+      if (countBefore >= 2 && formatted[pos] === "/") pos++;
+      if (countBefore >= 4 && formatted[pos] === "/") pos++;
+      try { input.setSelectionRange(pos, pos); } catch (_) {}
+    }
+    invalid(input);
+  }, true);
+  document.addEventListener("blur", function (event) {
+    const input = event.target;
+    if (!input || !input.dataset || input.dataset.dateFormat !== "dmy") return;
+    const raw = nativeGet.call(input).trim(), iso = parseDate(raw);
+    if (iso) nativeSet.call(input, asDmy(iso));
+    invalid(input);
+  }, true);
+  document.addEventListener("change", function (event) {
+    const input = event.target;
+    if (input && input.dataset && input.dataset.dateFormat === "dmy" && invalid(input)) {
+      event.stopImmediatePropagation(); input.reportValidity();
+    }
+  }, true);
+  document.addEventListener("submit", function (event) {
+    const form = event.target;
+    if (!form || !form.querySelectorAll) return;
+    const bad = Array.from(form.querySelectorAll('input[data-date-format="dmy"]')).find(invalid);
+    if (bad) { event.preventDefault(); event.stopImmediatePropagation(); bad.focus(); bad.reportValidity(); }
+  }, true);
+  scan(document);
+  const observer = new MutationObserver(records => records.forEach(r => r.addedNodes.forEach(scan)));
+  if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("DOMContentLoaded", () => scan(document), { once: true });
+})();
+</script>
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
   <!-- ================= LOGIN SCREEN ================= -->
@@ -463,7 +564,7 @@ body{background-color:#eef3fa}
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Registration Date (Optional)</label>
-              <input id="custRegDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+              <input id="custRegDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
@@ -505,11 +606,11 @@ body{background-color:#eef3fa}
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Start Date</label>
-              <input id="custStart" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+              <input id="custStart" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Expiry Date *</label>
-              <input id="custExpiry" type="date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+              <input id="custExpiry" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs num">
@@ -556,9 +657,9 @@ body{background-color:#eef3fa}
               <option value="PURCHASE">Purchase Only (Recharge / Stock)</option>
               <option value="EXPENSE">Other Operating Expenses Only</option>
             </select>
-            <input id="pnlFrom" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
+            <input id="pnlFrom" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
             <span class="text-xs text-slate-400">to</span>
-            <input id="pnlTo" type="date" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
+            <input id="pnlTo" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" onchange="renderAccounts()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
             <button type="button" onclick="downloadSupabaseSetupSql()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">Download DB Fix SQL</button>
           </div>
         </div>
@@ -610,7 +711,7 @@ body{background-color:#eef3fa}
               <option value="INCLUSIVE" selected>With GST (Included)</option>
               <option value="EXCLUSIVE">Without GST (+GST Extra)</option>
             </select>
-            <input id="txDate" type="date" required class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="txDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
             <input id="txNote" type="text" placeholder="Note / Customer / Bill No." class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs num">
@@ -686,7 +787,7 @@ body{background-color:#eef3fa}
             <select id="devTower" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
               <option value="">Tower (If on Tower)</option>
             </select>
-            <input id="devInstallDate" type="date" title="Install Date" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <input id="devInstallDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" title="Install Date" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select id="devCustomer" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs bg-white">
@@ -909,7 +1010,7 @@ body{background-color:#eef3fa}
             </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Invoice Date</label>
-              <input id="invDate" onchange="buildInvoiceFromInputs()" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+              <input id="invDate" onchange="buildInvoiceFromInputs()" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
             </div>
           </div>
           <div class="rounded-xl border border-slate-200 overflow-hidden">
@@ -1318,11 +1419,11 @@ body{background-color:#eef3fa}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">From Date</label>
-              <input id="repFromDate" type="date" onchange="renderReportPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+              <input id="repFromDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" onchange="renderReportPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">To Date</label>
-              <input id="repToDate" type="date" onchange="renderReportPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+              <input id="repToDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" onchange="renderReportPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
             </div>
             <div class="lg:col-span-2 flex flex-wrap gap-2">
               <button type="button" onclick="setQuickDateRange('THIS_MONTH')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium cursor-pointer">This Month</button>
@@ -1411,13 +1512,13 @@ body{background-color:#eef3fa}
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">New Expiry Date *</label>
-            <input id="renewNewExpiry" type="date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            <input id="renewNewExpiry" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Renewal Entry Date</label>
-            <input id="renewTxDate" type="date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            <input id="renewTxDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Remaining Due (₹)</label>
@@ -1490,7 +1591,7 @@ body{background-color:#eef3fa}
         </div>
         <div>
           <label class="block font-semibold text-slate-600 mb-1">Transfer Date:</label>
-          <input id="transferDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          <input id="transferDate" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
         </div>
         <div>
           <label class="block font-semibold text-slate-600 mb-1">Transfer Note (Optional):</label>
@@ -1845,7 +1946,7 @@ body.embedded #loginScreen{min-height:60vh}
           <div class="sec">
             <div class="st"><h4>Application</h4><p>तारीख एवं कस्टमर आईडी</p></div>
             <div class="grid3">
-              <div class="fld"><label>तारीख (Date)</label><input type="date" id="f_date"></div>
+              <div class="fld"><label>तारीख (Date)</label><input type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" id="f_date"></div>
               <div class="fld"><label>कस्टमर आईडी <small>(Office use)</small></label><input type="text" id="f_custid"></div>
               <div class="fld"><label>Status</label>
                 <select id="f_status"><option>Active</option><option>Pending</option><option>Disconnected</option></select></div>
@@ -2024,10 +2125,50 @@ try {
 /* ---------------- helpers ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = s => {
+  const raw = String(s ?? '');
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const display = m ? m[3] + '/' + m[2] + '/' + m[1] : raw;
+  return display.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+};
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-const fmtDate = d => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}-${MON[+m - 1]}-${y}`; };
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function parseFormDate(value) {
+  const s = String(value || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const y = +m[1], mo = +m[2], d = +m[3], x = new Date(Date.UTC(y, mo - 1, d));
+    return x.getUTCFullYear() === y && x.getUTCMonth() === mo - 1 && x.getUTCDate() === d ? s : null;
+  }
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  const d = +m[1], mo = +m[2], y = +m[3], x = new Date(Date.UTC(y, mo - 1, d));
+  return x.getUTCFullYear() === y && x.getUTCMonth() === mo - 1 && x.getUTCDate() === d
+    ? String(y).padStart(4, '0') + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0') : null;
+}
+const dmyDate = value => {
+  const iso = parseFormDate(value);
+  return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : String(value || '');
+};
+const fmtDate = d => dmyDate(d);
+const today = () => {
+  const d = new Date();
+  return String(d.getFullYear()) + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+function maskFormDate(el) {
+  const before = el.value, start = el.selectionStart == null ? before.length : el.selectionStart;
+  const beforeDigits = before.slice(0, start).replace(/\D/g, '').length;
+  const digits = before.replace(/\D/g, '').slice(0, 8);
+  const formatted = digits.slice(0, 2) + (digits.length > 2 ? '/' + digits.slice(2, 4) : '') + (digits.length > 4 ? '/' + digits.slice(4, 8) : '');
+  if (formatted !== before) {
+    el.value = formatted;
+    let pos = 0, seen = 0;
+    while (pos < formatted.length && seen < beforeDigits) { if (/\d/.test(formatted[pos])) seen++; pos++; }
+    if (beforeDigits >= 2 && formatted[pos] === '/') pos++;
+    if (beforeDigits >= 4 && formatted[pos] === '/') pos++;
+    try { el.setSelectionRange(pos, pos); } catch (_) {}
+  }
+}
+document.getElementById('f_date').addEventListener('input', e => maskFormDate(e.target));
 const safe = s => String(s || 'file').replace(/[^\w\u0900-\u097F-]+/g, '_').slice(0, 40);
 const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
 const rupee = n => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -2256,7 +2397,7 @@ $('#f_phone').oninput = e => e.target.value = e.target.value.replace(/\D/g, '').
 function newForm() {
   resetF();
   ['f_custid', 'f_name', 'f_father', 'f_phone', 'f_email', 'f_address', 'f_speed', 'f_price', 'f_install', 'f_router', 'f_cpe', 'f_remarks', 'f_aadno'].forEach(i => $('#' + i).value = '');
-  $('#f_date').value = today(); $('#f_status').value = 'Active'; $('#f_agree').checked = false; document.querySelectorAll('input[name=kyc]').forEach(x => x.checked = false);
+  $('#f_date').value = dmyDate(today()); $('#f_status').value = 'Active'; $('#f_agree').checked = false; document.querySelectorAll('input[name=kyc]').forEach(x => x.checked = false);
   $$('input[name=conn]').forEach(r => r.checked = false);
   fillPlanSelect(''); $('#f_plan').value = '';
   $('#f_appno_show').textContent = 'Auto on save'; $('#editBadge').hidden = true;
@@ -2266,7 +2407,7 @@ function newForm() {
 async function setForm(rec) {
   newForm();
   F.id = rec.id; F.appNo = rec.app_no; F.photoPath = rec.photo_path; F.aadPath = rec.aadhaar_path;
-  const set = (i, v) => $('#' + i).value = v ?? '';
+  const set = (i, v) => $('#' + i).value = i === 'f_date' ? dmyDate(v) : (v ?? '');
   set('f_date', (rec.form_date || '').slice(0, 10)); set('f_custid', rec.customer_id); $('#f_status').value = rec.status || 'Active';
   set('f_name', rec.name); set('f_father', rec.father_name); set('f_phone', rec.phone); set('f_email', rec.email); set('f_address', rec.address);
   fillPlanSelect(rec.plan_name || '');
@@ -2285,7 +2426,7 @@ async function setForm(rec) {
 function collectForm() {
   const g = id => $('#' + id).value.trim();
   return {
-    id: F.id, app_no: F.appNo, form_date: g('f_date') || today(), customer_id: g('f_custid'), status: $('#f_status').value,
+    id: F.id, app_no: F.appNo, form_date: parseFormDate(g('f_date')) || '', customer_id: g('f_custid'), status: $('#f_status').value,
     name: g('f_name'), father_name: g('f_father'), phone: g('f_phone'), email: g('f_email'), address: g('f_address'),
     conn_type: ($('input[name=conn]:checked') || {}).value || '', plan_name: $('#f_plan').value, speed: g('f_speed'),
     monthly_price: g('f_price'), install_charge: g('f_install'), router_mac: g('f_router'), cpe_mac: g('f_cpe'),
@@ -2339,6 +2480,7 @@ $('#in_aad').onchange = async e => {
 };
 
 function validate(rec) {
+  if (!rec.form_date) { toast('Date DD/MM/YYYY format mein likhein, jaise 27/12/2026', 'err'); $('#f_date').focus(); return false; }
   if (!rec.name) { toast('Customer ka naam likhein', 'err'); $('#f_name').focus(); return false; }
   if (rec.phone.length !== 10) { toast('Mobile number 10 digit ka hona chahiye', 'err'); $('#f_phone').focus(); return false; }
   if (rec.email && !/^\S+@\S+\.\S+$/.test(rec.email)) { toast('Email sahi nahi hai', 'err'); $('#f_email').focus(); return false; }
@@ -3246,7 +3388,7 @@ boot();
       T("printContactLine", [comp.phone ? `Phone: ${comp.phone}` : "", comp.email ? `Email: ${comp.email}` : ""].filter(Boolean).join(" • "));
       T("printGstLine", gstClean ? `GSTIN: ${gstClean}` : ""); T("printStateLine", comp.state_name ? `Place of Supply: ${comp.state_name}` : "");
       T("printBankInfo", comp.bank_details || "Cash / UPI / Bank Transfer"); T("printFooterNote", comp.footer_note || "");
-      T("printInvNumber", `Invoice #: ${invNum}`); T("printInvDate", `Date: ${invDate}`);
+      T("printInvNumber", `Invoice #: ${invNum}`); T("printInvDate", `Date: ${esc(invDate)}`);
       T("printCustName", custName); T("printCustPhone", `Phone: ${custPhone}`); T("printCustAddr", `Address: ${custAddr}`); T("printCustGstin", custGstin ? `GSTIN: ${custGstin}` : "");
       document.getElementById("printItemsBody").innerHTML = inv.lines.map((l, i) => `
         <tr class="border-b border-slate-200">
@@ -4566,7 +4708,7 @@ commit;
       const g = calcGstBreakdown(paid, gstRate, "INCLUSIVE");
       const dueText = Number(cust.due_amount) > 0 ? ` (Pending Due: Rs.${cust.due_amount})` : "";
       const pppoeText = cust.pppoe_username ? ` [PPPoE: ${cust.pppoe_username}]` : "";
-      const msg = `Namaste ${cust.name}${pppoeText}, ${state.company.company_name || "Shan WiFi"} par aapka plan (${cust.plan_name || "Wi-Fi"}) ${cust.expiry_date} ko expire ho raha hai / hai. Amount: Rs.${g.total.toFixed(2)} (Base Rs.${g.base.toFixed(2)} + ${g.rate}% GST Rs.${g.gst.toFixed(2)})${dueText}. Kripya samay par recharge karwayein.`;
+      const msg = `Namaste ${cust.name}${pppoeText}, ${state.company.company_name || "Shan WiFi"} par aapka plan (${cust.plan_name || "Wi-Fi"}) ${esc(cust.expiry_date)} ko expire ho raha hai / hai. Amount: Rs.${g.total.toFixed(2)} (Base Rs.${g.base.toFixed(2)} + ${g.rate}% GST Rs.${g.gst.toFixed(2)})${dueText}. Kripya samay par recharge karwayein.`;
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
     }
     // ================= ACCOUNTS (SALES, PURCHASE & P&L) =================
@@ -4839,7 +4981,7 @@ commit;
           <div><label class="block font-semibold mb-1">Address / Village</label><input name="address" value="${esc(c.address || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">District</label><input name="district" value="${esc(c.district || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">PIN No.</label><input name="pin_code" value="${esc(c.pin_code || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
-          <div><label class="block font-semibold mb-1">Registration Date</label><input name="registration_date" type="date" value="${esc(c.registration_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div><label class="block font-semibold mb-1">Registration Date</label><input name="registration_date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" value="${esc(c.registration_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Tower</label><select name="tower_id" id="editCustTower" class="w-full px-3 py-2 border rounded-xl bg-white">${towerOpts}</select></div>
           <div><label class="block font-semibold mb-1">Plan Name</label><input name="plan_name" value="${esc(c.plan_name || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-bold text-emerald-700 mb-1">Paid by Customer (Sales ₹)</label><input name="amount_paid" oninput="updateEditModalCalc()" type="number" step="0.01" value="${Number(c.amount_paid || 0)}" class="w-full px-3 py-2 border rounded-xl" /></div>
@@ -4852,8 +4994,8 @@ commit;
             </select>
           </div>
           <div><label class="block font-semibold mb-1">Pending Due (₹)</label><input name="due_amount" type="number" step="0.01" value="${Number(c.due_amount || 0)}" class="w-full px-3 py-2 border rounded-xl" /></div>
-          <div><label class="block font-semibold mb-1">Start Date</label><input name="start_date" type="date" value="${esc(c.start_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
-          <div class="sm:col-span-2"><label class="block font-semibold mb-1">Expiry Date *</label><input name="expiry_date" type="date" required value="${esc(c.expiry_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div><label class="block font-semibold mb-1">Start Date</label><input name="start_date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" value="${esc(c.start_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div class="sm:col-span-2"><label class="block font-semibold mb-1">Expiry Date *</label><input name="expiry_date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="${esc(c.expiry_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
         `;
         document.getElementById("editCustTower").value = c.tower_id || "";
         document.getElementById("editCustGstMode").value = c.gst_mode || "INCLUSIVE";
@@ -4877,7 +5019,7 @@ commit;
           <div><label class="block font-semibold mb-1">Serial Number *</label><input name="serial_number" required value="${esc(d.serial_number)}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">MAC Address</label><input name="mac_address" value="${esc(d.mac_address || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">IP Address</label><input name="ip_address" value="${esc(d.ip_address || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
-          <div><label class="block font-semibold mb-1">Install Date</label><input name="install_date" type="date" value="${esc(d.install_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div><label class="block font-semibold mb-1">Install Date</label><input name="install_date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" value="${esc(d.install_date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Login ID / Username</label><input name="admin_username" value="${esc(d.admin_username || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">Login Password</label><input name="admin_password" value="${esc(d.admin_password || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div><label class="block font-semibold mb-1">SSID</label><input name="ssid" value="${esc(d.ssid || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
@@ -4928,7 +5070,7 @@ commit;
               <option value="EXCLUSIVE">Without GST (+GST Extra)</option>
             </select>
           </div>
-          <div><label class="block font-semibold mb-1">Date *</label><input name="date" type="date" required value="${esc(tx.date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div><label class="block font-semibold mb-1">Date *</label><input name="date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required value="${esc(tx.date || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div class="sm:col-span-2"><label class="block font-semibold mb-1">Note</label><input name="note" value="${esc(tx.note || "")}" class="w-full px-3 py-2 border rounded-xl" /></div>
         `;
         document.getElementById("editTxType").value = kind === "SALES" ? "Sales" : (kind === "PURCHASE" ? "Purchase" : "Expense");
@@ -5767,7 +5909,7 @@ commit;
       const summaryEl = document.getElementById("repSummaryText");
       if (!container || !summaryEl) return;
       const { sections, from, to } = getSelectedReportSections();
-      const rangeLabel = (from || to) ? ` (${from || "Start"} to ${to || "End"})` : " (All Dates)";
+      const rangeLabel = (from || to) ? ` (${esc(from || "Start")} to ${esc(to || "End")})` : " (All Dates)";
       if (!sections.length) {
         summaryEl.textContent = "Selected: None";
         container.innerHTML = `<p class="text-slate-400">Koi section select nahi hai. Upar se kam se kam ek checkbox select karein.</p>`;
@@ -5906,7 +6048,12 @@ const A = (() => {
   const A = { agents: [], rawUsers: [], users: [], ledger: [], sub: 'overview', q: '', lf: 'all', missing: false };
   const T = { a: 'agent_profiles', u: 'agent_users', l: 'agent_ledger' };
   const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const esc = s => {
+    const raw = String(s ?? '');
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const display = m ? m[3] + '/' + m[2] + '/' + m[1] : raw;
+    return display.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  };
   const formatMoney = n => '₹' + Number(n || 0).toLocaleString('en-IN');
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const today = () => new Date().toLocaleDateString('en-CA');
@@ -6198,7 +6345,7 @@ const A = (() => {
       <td class="p-3 font-bold ${l.type === 'credit' ? 'text-emerald-700' : 'text-red-700'}">${l.type === 'credit' ? '+' : '−'}${formatMoney(l.amount)}</td>
       <td class="p-3">${b('bg-red-50 text-red-700', 'Delete', `A.delEntry('${l.id}')`)}</td></tr>`).join('') || `<tr><td colspan="5" class="p-5 text-center text-slate-500">Koi entry nahi</td></tr>`;
   const bx = (i, t, on = 1) => `<label class="chk"><input type="checkbox" id="rp-${i}" ${on ? 'checked' : ''}>${t}</label>`;
-  const dateIn = (i, t) => `<div><label class="text-sm font-bold" for="rp-${i}">${t}</label><div class="flex gap-2 mt-1"><input id="rp-${i}" class="fld" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" oninput="A.mask(this)"><input type="date" aria-label="${t} calendar" class="fld" style="width:3.2rem" onchange="A.pick('rp-${i}',this.value)"></div></div>`;
+  const dateIn = (i, t) => `<div><label class="text-sm font-bold" for="rp-${i}">${t}</label><input id="rp-${i}" class="fld mt-1" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" oninput="A.mask(this)"></div>`;
 
   const views = {
     agents: () => `<div class="flex flex-wrap gap-2">${b('bg-blue-600 text-white !py-2 !px-4 !text-sm', '+ Add agent', 'A.agentForm()')}${b('bg-slate-800 text-white !py-2 !px-4 !text-sm', 'Is mahine ka commission sab agents ko post karein', 'A.postAll()')}</div>
@@ -6281,7 +6428,7 @@ const A = (() => {
   A.entryForm = (agentId, type = 'credit') => {
     if (!A.agents.length) return showToast('Pehle agent add karein');
     modal('Ledger entry', agentSel(agentId) + `<label class="block text-sm font-semibold">Type<select name="type" class="fld mt-1 font-normal"><option value="credit" ${type === 'credit' ? 'selected' : ''}>Commission jama (credit)</option><option value="debit" ${type === 'debit' ? 'selected' : ''}>Agent ko payment (paid)</option></select></label>` +
-      f('amount', 'Amount (₹) *', '', 'type="number" min="1" step="any" required') + f('entry_date', 'Date', today(), 'type="date" required') + f('note', 'Detail', '', 'placeholder="Cash / UPI / advance..."'),
+      f('amount', 'Amount (₹) *', '', 'type="number" min="1" step="any" required') + f('entry_date', 'Date', today(), 'type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-date-format="dmy" autocomplete="off" required') + f('note', 'Detail', '', 'placeholder="Cash / UPI / advance..."'),
       v => save(T.l, { id: uid('l_'), agent_id: v.agent_id, type: v.type, amount: Number(v.amount), note: v.note || (v.type === 'debit' ? 'Payment' : 'Entry'), entry_date: v.entry_date }));
   };
 

@@ -3810,7 +3810,10 @@ commit;
       initDefaultSmsDates();
       applySmsTemplatePreset();
       renderSmsLogs();
-      refreshAllData();
+      refreshAllData().catch(error => {
+        console.error("Initial Admin data load failed:", error);
+        showToast("❌ Data load failed: " + (error && error.message ? error.message : String(error)));
+      });
     }
     async function logoutAdmin() {
       if (supabaseClient) await supabaseClient.auth.signOut();
@@ -4681,16 +4684,24 @@ commit;
       }).join("");
     }
     async function ensurePortalAdminSession() {
-      if (!supabaseClient) throw new Error("Supabase client initialize nahi hua. Page reload karein.");
+      const requestLogin = (message) => {
+        const shell = document.getElementById("appShell");
+        const login = document.getElementById("loginScreen");
+        if (shell) shell.classList.add("hidden");
+        if (login) login.classList.remove("hidden");
+        showLoginError(message);
+        throw new Error(message);
+      };
+      if (!supabaseClient) return requestLogin("Supabase client initialize nahi hua. Page reload karein.");
 
       let sessionResult = await supabaseClient.auth.getSession();
-      if (sessionResult.error) throw sessionResult.error;
+      if (sessionResult.error) return requestLogin("Admin session read nahi hui. Dobara login karein.");
       let session = sessionResult.data && sessionResult.data.session;
 
       if (!session) {
         const refreshed = await supabaseClient.auth.refreshSession();
         if (refreshed.error || !refreshed.data || !refreshed.data.session) {
-          throw new Error("Admin session expire ho gayi hai. Main portal mein dobara login karein.");
+          return requestLogin("Admin session expire ho gayi hai. Main portal mein dobara login karein.");
         }
         session = refreshed.data.session;
       }
@@ -4699,7 +4710,7 @@ commit;
       if (userResult.error || !userResult.data || !userResult.data.user) {
         const refreshed = await supabaseClient.auth.refreshSession();
         if (refreshed.error || !refreshed.data || !refreshed.data.session) {
-          throw new Error("Admin token verify nahi hua. Main portal mein dobara login karein.");
+          return requestLogin("Admin token verify nahi hua. Main portal mein dobara login karein.");
         }
         session = refreshed.data.session;
         userResult = await supabaseClient.auth.getUser();
@@ -4707,10 +4718,11 @@ commit;
 
       const user = userResult.data && userResult.data.user;
       if (userResult.error || !user || !session || user.id !== session.user.id) {
-        throw new Error("Admin identity verify nahi hui. Main portal mein dobara login karein.");
+        return requestLogin("Admin identity verify nahi hui. Main portal mein dobara login karein.");
       }
       if (!(await isPortalAdmin(user.id))) {
-        throw new Error("Is account ko Shan WiFi Admin access nahi hai.");
+        await supabaseClient.auth.signOut();
+        return requestLogin("Is account ko Shan WiFi Admin access nahi hai.");
       }
 
       window.__shanSupabaseClient = supabaseClient;

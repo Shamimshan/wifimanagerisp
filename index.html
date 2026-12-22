@@ -1653,7 +1653,6 @@ body{background-color:#eef3fa}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>
 <style>
 :root{
@@ -1914,12 +1913,10 @@ body.embedded #loginScreen{min-height:60vh}
 
 <!-- ================= LOGIN (only ID + password) ================= -->
 <div id="loginScreen" hidden>
-  <form class="login-box" id="loginForm" autocomplete="on">
-    <input id="lg_id" type="text" placeholder="Login ID" autocomplete="username" autocapitalize="off" required>
-    <input id="lg_pw" type="password" placeholder="Password" autocomplete="current-password" required>
-    <button type="submit" id="lg_btn">Login</button>
-    <div id="loginErr"></div>
-  </form>
+  <div class="login-box">
+    <h2>Shan WiFi Service Forms</h2>
+    <p id="loginMessage">Main Admin session verify ho rahi hai…</p>
+  </div>
 </div>
 
 <!-- ================= APP ================= -->
@@ -1932,7 +1929,7 @@ body.embedded #loginScreen{min-height:60vh}
       <a data-v="customers"><i class="fa-solid fa-users"></i> Customers</a>
       <a data-v="settings"><i class="fa-solid fa-gear"></i> Company Settings</a>
     </nav>
-    <div class="foot"><span id="whoami" class="muted"></span><button id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i> Logout</button></div>
+    <div class="foot"><span id="whoami" class="muted"></span><span class="muted">Main portal Admin session</span></div>
   </aside>
 
   <div class="main">
@@ -2145,18 +2142,9 @@ body.embedded #loginScreen{min-height:60vh}
    CONFIG  —  yahan apne Supabase project ki 2 values daalein
    (Supabase → Project Settings → API → Project URL & anon public key)
    ===================================================================== */
-const CONFIG = {  SUPABASE_URL: 'https://zobrjfquplgqiegrtnof.supabase.co',
-  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvYnJqZnF1cGxncWllZ3J0bm9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MTkwNDIsImV4cCI6MjExMTE5NTA0Mn0.7tSegwPfpB9P8TGeNsVhb9l46J_b__B0gLiWdZXy830',
-  LOGIN_DOMAIN: 'shanzone.app',   // Login ID "admin" => admin@shanzone.app (Supabase Auth user)
-  IDLE_MINUTES: 30                // itni der inactive rahne par auto logout
-};
+const CONFIG = { IDLE_MINUTES: 30 };
 
 let sb = null;
-try {
-  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true }
-  });
-} catch (e) { console.error('Supabase init failed', e); }
 
 /* ---------------- helpers ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -2315,49 +2303,65 @@ resetF();
 /* =====================================================================
    AUTH
    ===================================================================== */
-const toEmail = id => { id = id.trim().toLowerCase(); return id.includes('@') ? id : `${id}@${CONFIG.LOGIN_DOMAIN}`; };
 async function isAdmin(uid) {
   if (!uid || !sb) return false;
-  const { data, error } = await sb.from('portal_admins')
-    .select('user_id')
-    .eq('user_id', uid)
-    .eq('is_active', true)
-    .eq('role', 'admin')
+  const { data, error } = await sb.from("portal_admins")
+    .select("user_id")
+    .eq("user_id", uid)
+    .eq("is_active", true)
+    .eq("role", "admin")
     .maybeSingle();
   if (error) throw error;
   return !!data;
 }
-async function boot() {
-  if (!sb) { showLogin(); return; }
-  try {
-    const { data: { session } } = await sb.auth.getSession();
-    if (session && await isAdmin(session.user.id)) { await enterApp(session.user); return; }
-    if (session) await sb.auth.signOut();
-  } catch (e) { console.error(e); }
-  showLogin();
+function showSessionRequired(message) {
+  $("#app").hidden = true;
+  $("#loginScreen").hidden = false;
+  $("#loginMessage").textContent = message || "Main portal ka active Admin session available nahi hai.";
+  document.title = "Service Forms · Admin session required";
 }
-function showLogin() { $('#app').hidden = true; $('#loginScreen').hidden = false; document.title = 'Login'; }
-$('#loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const btn = $('#lg_btn'), err = $('#loginErr'); err.textContent = '';
-  if (!sb) { err.textContent = 'Supabase connect nahi hai'; return; }
-  btn.disabled = true;
+async function boot() {
   try {
-    const { data, error } = await sb.auth.signInWithPassword({ email: toEmail($('#lg_id').value), password: $('#lg_pw').value });
+    // srcdoc inherits the portal origin. Reuse the parent client's existing session.
+    sb = window.parent && window.parent.__shanSupabaseClient
+      ? window.parent.__shanSupabaseClient
+      : null;
+
+    if (!sb) {
+      showSessionRequired("Main Shan WiFi Admin session nahi mili. Main portal mein login karke Service Forms dobara kholein.");
+      return;
+    }
+    let { data: { session }, error } = await sb.auth.getSession();
     if (error) throw error;
-    if (!(await isAdmin(data.user.id))) { await sb.auth.signOut(); throw new Error('no admin'); }
-    $('#lg_pw').value = '';
-    await enterApp(data.user);
-  } catch (ex) { err.textContent = 'Invalid ID or password'; }
-  btn.disabled = false;
-});
-async function logout() { await sb.auth.signOut(); location.reload(); }
-$('#btnLogout').onclick = async () => { toast('Logout ho raha hai...'); await logout(); };
+    if (!session) {
+      const refreshed = await sb.auth.refreshSession();
+      if (refreshed.error || !refreshed.data || !refreshed.data.session) {
+        showSessionRequired("Main portal ka Admin session expire ho gaya hai. Main portal mein dobara login karein.");
+        return;
+      }
+      session = refreshed.data.session;
+    }
+    const { data: { user }, error: userError } = await sb.auth.getUser();
+    if (userError || !user || user.id !== session.user.id || !(await isAdmin(user.id))) {
+      showSessionRequired("Admin account verify nahi hua. Main portal mein authorized Admin se login karein.");
+      return;
+    }
+    await enterApp(user);
+  } catch (error) {
+    console.error("Service Forms Admin session check failed:", error);
+    showSessionRequired("Admin session verify nahi hui. Main portal refresh karke Service Forms dobara kholein.");
+  }
+}
+function logout() {
+  // Service Forms may expire locally, but must never sign out of the parent Admin portal.
+  state.user = null;
+  showSessionRequired("Service Forms session band hua. Main portal se dobara open karein.");
+}
 
 let idleT;
 function armIdle() {
   clearTimeout(idleT);
-  idleT = setTimeout(() => { toast('Inactive hone se logout ho gaya', 'err'); setTimeout(logout, 800); }, CONFIG.IDLE_MINUTES * 60000);
+  idleT = setTimeout(() => logout(), CONFIG.IDLE_MINUTES * 60000);
 }
 ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { if (state.user) armIdle(); }, { passive: true }));
 
@@ -3723,7 +3727,14 @@ commit;
         showLoginError("Connection error");
         return;
       }
-      supabaseClient = window.supabase.createClient(url, key);
+      supabaseClient = window.supabase.createClient(url, key, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      });
+      window.__shanSupabaseClient = supabaseClient;
     }
     async function isPortalAdmin(userId) {
       if (!userId || !supabaseClient) return false;
@@ -3790,6 +3801,7 @@ commit;
       }
     });
     function onLoggedIn(user) {
+      window.__shanSupabaseClient = supabaseClient;
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("appShell").classList.remove("hidden");
       document.getElementById("adminEmailBadge").textContent = user.email;
@@ -4420,6 +4432,7 @@ commit;
     }
     async function refreshAllData() {
       if (!supabaseClient) return;
+      await ensurePortalAdminSession();
       const [tRes, cRes, dRes, compRes, txRes, invRes, setRes, techProfileRes, techUsersRes, techLedgerRes] = await Promise.all([
         supabaseClient.from("towers").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("customers").select("*").order("expiry_date", { ascending: true }),
@@ -4432,7 +4445,9 @@ commit;
         supabaseClient.from("technician_users").select("*").order("created_at", { ascending: false }),
         supabaseClient.from("technician_commission_ledger").select("*").order("entry_date", { ascending: false })
       ]);
-      window.__transactionsLoadError = txRes.error ? (txRes.error.message || String(txRes.error)) : "";
+      const firstLoadFailure = [tRes, cRes, dRes, compRes, txRes, invRes, setRes, techProfileRes, techUsersRes, techLedgerRes].find(result => result && result.error);
+      if (firstLoadFailure) throw firstLoadFailure.error;
+      window.__transactionsLoadError = "";
       state.towers = tRes.data || [];
       state.customers = cRes.data || [];
       state.devices = dRes.data || [];
@@ -4665,6 +4680,43 @@ commit;
         `;
       }).join("");
     }
+    async function ensurePortalAdminSession() {
+      if (!supabaseClient) throw new Error("Supabase client initialize nahi hua. Page reload karein.");
+
+      let sessionResult = await supabaseClient.auth.getSession();
+      if (sessionResult.error) throw sessionResult.error;
+      let session = sessionResult.data && sessionResult.data.session;
+
+      if (!session) {
+        const refreshed = await supabaseClient.auth.refreshSession();
+        if (refreshed.error || !refreshed.data || !refreshed.data.session) {
+          throw new Error("Admin session expire ho gayi hai. Main portal mein dobara login karein.");
+        }
+        session = refreshed.data.session;
+      }
+
+      let userResult = await supabaseClient.auth.getUser();
+      if (userResult.error || !userResult.data || !userResult.data.user) {
+        const refreshed = await supabaseClient.auth.refreshSession();
+        if (refreshed.error || !refreshed.data || !refreshed.data.session) {
+          throw new Error("Admin token verify nahi hua. Main portal mein dobara login karein.");
+        }
+        session = refreshed.data.session;
+        userResult = await supabaseClient.auth.getUser();
+      }
+
+      const user = userResult.data && userResult.data.user;
+      if (userResult.error || !user || !session || user.id !== session.user.id) {
+        throw new Error("Admin identity verify nahi hui. Main portal mein dobara login karein.");
+      }
+      if (!(await isPortalAdmin(user.id))) {
+        throw new Error("Is account ko Shan WiFi Admin access nahi hai.");
+      }
+
+      window.__shanSupabaseClient = supabaseClient;
+      return session;
+    }
+
     const TAB_REFRESH_TABLES = {
       towers: { stateKey: "towers", order: "created_at", ascending: false },
       customers: { stateKey: "customers", order: "expiry_date", ascending: true },
@@ -4725,6 +4777,7 @@ commit;
         control.innerHTML = "⏳ Refreshing…";
       }
       try {
+        await ensurePortalAdminSession();
         switch (tabName) {
           case "dashboard":
             await refreshTabTables(["towers","customers","devices","complaints","transactions"]);

@@ -3329,6 +3329,7 @@ boot();
     }
     document.getElementById("companySettingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      try { await ensurePortalAdminSession(); } catch (_) { return; }
       state.company = {
         ...state.company,
         company_name: document.getElementById("setCompanyName").value.trim() || "Shan WiFi",
@@ -3976,6 +3977,7 @@ commit;
         m.querySelector("[data-tech-cancel]").onclick = () => m.remove();
         m.querySelector("form").onsubmit = async event => {
           event.preventDefault();
+          try { await ensurePortalAdminSession(); } catch (_) { return; }
           const values = Object.fromEntries(new FormData(event.target));
           const ok = await onSave(values, m);
           if (ok === false) return;
@@ -4096,6 +4098,7 @@ commit;
       }
       async function post(id) {
         if (!supabaseClient) return showToast("Admin Supabase session required hai.");
+        await ensurePortalAdminSession();
         const period = currentPeriod();
         const current = currentSummary(id,period);
         if (current.commission) return showToast("Is technician ka commission is month pehle post ho chuka hai.");
@@ -4112,6 +4115,7 @@ commit;
         showToast("Commission " + money(current.total) + " post ho gaya.");
       }
       async function postAll() {
+        await ensurePortalAdminSession();
         const targets = profiles().filter(p => {
           const s = currentSummary(p.id,currentPeriod());
           return !s.commission && s.active > 0 && s.total > 0;
@@ -4337,6 +4341,7 @@ commit;
       }
       async function reload() {
         if (!supabaseClient) throw new Error("Admin Supabase session required hai.");
+        await ensurePortalAdminSession();
         const [p,u,l] = await Promise.all([
           supabaseClient.from(T.profiles).select("*").order("created_at",{ascending:false}),
           supabaseClient.from(T.users).select("*").order("created_at",{ascending:false}),
@@ -4364,6 +4369,7 @@ commit;
       async function deleteUser(id) {
         const u=rawUsers().find(x=>x.id===id);if(!u)return;
         if(!await appConfirm("Is technician se user assignment remove hoga. Customer record delete nahi hoga.",{title:"Remove technician user",confirmText:"Remove",danger:true}))return;
+        await ensurePortalAdminSession();
         const {error}=await supabaseClient.from(T.users).delete().eq("id",id);
         if(error)return showToast("User remove nahi hua: "+error.message);
         await refreshAllData();go("users");showToast("Technician assignment remove ho gaya.");
@@ -4373,6 +4379,7 @@ commit;
         if(usersFor(id).length)return showToast("Pehle is technician ke assigned users doosre technician ko transfer ya remove karein.");
         if(ledger().some(r=>r.technician_id===id))return showToast("Is technician ki commission/payment history maujood hai; profile delete nahi kar sakte.");
         if(!await appConfirm(p.name+" technician profile permanently delete hoga.",{title:"Delete technician",confirmText:"Delete",danger:true}))return;
+        await ensurePortalAdminSession();
         const {error}=await supabaseClient.from(T.profiles).delete().eq("id",id);
         if(error)return showToast("Technician delete nahi hua: "+error.message);
         await refreshAllData();go("technicians");showToast("Technician delete ho gaya.");
@@ -4382,6 +4389,7 @@ commit;
         if(row.entry_type==="commission"&&ledger().some(r=>r.entry_type==="payment"&&r.technician_id===row.technician_id&&r.period_month===row.period_month))
           return showToast("Is commission ke against payment ho chuki hai. Pehle payment ledger resolve karein.");
         if(!await appConfirm("Technician ledger entry delete karein?",{title:"Delete ledger entry",confirmText:"Delete",danger:true}))return;
+        await ensurePortalAdminSession();
         const {error}=await supabaseClient.from(T.ledger).delete().eq("id",id);
         if(error)return showToast("Ledger entry delete nahi hui: "+error.message);
         await refreshAllData();go("ledger");showToast("Ledger entry delete ho gayi.");
@@ -5195,6 +5203,7 @@ commit;
       if (window.__villagesLoaded && !options.force) return state.villages;
       if (window.__villagesLoadingPromise && !options.force) return window.__villagesLoadingPromise;
       const loader = (async () => {
+        await ensurePortalAdminSession();
         const result = await supabaseClient.from("villages")
           .select("*")
           .order("name_en", { ascending: true })
@@ -5343,6 +5352,7 @@ commit;
     document.getElementById("vilForm").addEventListener("submit", async event => {
       event.preventDefault();
       if (!supabaseClient) return showToast("Supabase connect nahi hai.");
+      try { await ensurePortalAdminSession(); } catch (_) { return; }
       const value = id => document.getElementById(id).value.trim();
       const name = value("vilNameEn");
       const district = value("vilDistrict");
@@ -5386,6 +5396,7 @@ commit;
         village.name_en + " (" + (village.district || "—") + ") village entry delete hogi. Customer records aur PPPoE IDs delete nahi honge.",
         { title: "Delete village entry", confirmText: "Delete", danger: true }
       )) return;
+      await ensurePortalAdminSession();
       const result = await supabaseClient.from("villages").delete().eq("id", id).select("id");
       if (result.error) return showToast("Village delete nahi hua: " + result.error.message);
       state.villages = state.villages.filter(item => item.id !== id);
@@ -7068,8 +7079,9 @@ const A = (() => {
   const monthLabel = () => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', year: 'numeric' }).format(new Date());
   const sb = () => supabaseClient;
   const fail = e => { showToast('❌ ' + (e.message || e)); return false; };
-  const save = async (t, row) => { const { error } = await sb().from(t).upsert(row); return error ? fail(error) : true; };
+  const save = async (t, row) => { await ensurePortalAdminSession(); const { error } = await sb().from(t).upsert(row); return error ? fail(error) : true; };
   const del = async (t, id) => {
+    await ensurePortalAdminSession();
     const { data, error } = await sb().from(t).delete().eq('id', id).select('id');
     if (error) return fail(error);
     if (!data || !data.length) return fail(new Error('Record delete nahi hua. Supabase DELETE privilege / RLS policy check karein.'));
@@ -7092,6 +7104,7 @@ const A = (() => {
   }
   async function load() {
     if (!sb()) return;
+    await ensurePortalAdminSession();
     const r = await Promise.all([T.a, T.u, T.l].map(t => sb().from(t).select('*').order('created_at', { ascending: false })));
     A.missing = r.some(x => x.error);
     if (A.missing) { A.loaded = false; return; }
@@ -7519,6 +7532,7 @@ const A = (() => {
       const ag = d.agent_profiles || d.agents, us = d.agent_users || d.users, lg = d.agent_ledger || d.ledger;
       if (![ag, us, lg].every(Array.isArray)) throw 0;
       if (!await appConfirm(`Backup se ${ag.length} agents, ${us.length} users, ${lg.length} ledger entries restore (merge) honge. Existing records update ho sakte hain. Kya aap sure hain?`, { title: 'Confirm backup restore', confirmText: 'Confirm', danger: false })) { showToast('Backup restore cancelled.'); return; }
+      await ensurePortalAdminSession();
       const sets = [[T.a, pick(ag, ['id', 'name', 'mobile', 'address', 'rate', 'photo'])], [T.u, pick(us, ['id', 'agent_id', 'customer_id', 'pppoe_id', 'name', 'mobile', 'address', 'tower_name', 'status'])], [T.l, pick(lg, ['id', 'agent_id', 'type', 'amount', 'note', 'entry_date'])]];
       for (const [t, rows] of sets) if (rows.length) { const { error } = await sb().from(t).upsert(rows); if (error) return fail(error); }
       await A.refresh(); showToast('✅ Backup restore ho gaya');
@@ -7565,6 +7579,7 @@ const BK = (() => {
     },
     async backup() {
       if (!supabaseClient) { say('Pehle login karein', false); showToast('❌ Backup nahi bana: admin login required.'); return false; }
+      await ensurePortalAdminSession();
       const out = {}, lines = [], skipped = [];
       for (const t of TABLES) {
         say('Backup ban raha hai... ' + t);
@@ -7585,6 +7600,7 @@ const BK = (() => {
       try { d = JSON.parse(await file.text()); if (d.app !== 'shan-wifi-suite' || !d.tables) throw 0; } catch (e) { return say('❌ Ye is software ka full backup nahi hai', false); }
       const names = TABLES.filter(t => Array.isArray(d.tables[t]) && d.tables[t].length);
       if (!await appConfirm(`Backup (${esc(d.date)}) se ye restore (merge) hoga:\n${names.map(t => t + ': ' + d.tables[t].length).join(', ')}\n\nMojooda data delete nahi hoga, sirf same ID wali rows update hongi. Kya aap sure hain?`, { title: 'Confirm full backup restore', confirmText: 'Confirm', danger: false })) { showToast('Backup restore cancelled.'); return; }
+      await ensurePortalAdminSession();
       const bad = [];
       for (const t of names) {
         const rows = d.tables[t];

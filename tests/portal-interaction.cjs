@@ -196,6 +196,7 @@ async function main() {
     });
 
     await test('customer refresh surfaces a permission error and restores the button', async () => {
+      await page.evaluate(() => switchTab('customers'));
       await page.evaluate(() => window.__shanFake.failTable('customers'));
       const refresh = page.locator('[data-tab-refresh="customers"]');
       await refresh.click();
@@ -247,6 +248,7 @@ async function main() {
     });
 
     await test('expired Admin session returns to the main login screen', async () => {
+      await page.evaluate(() => switchTab('customers'));
       await page.evaluate(() => window.__shanFake.expireSession());
       await page.locator('[data-tab-refresh="customers"]').click();
       await page.locator('#loginScreen').waitFor({ state: 'visible', timeout: 10000 });

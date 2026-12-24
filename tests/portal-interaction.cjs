@@ -114,11 +114,14 @@ async function main() {
   const { server, url } = await startServer();
   const browser = await chromium.launch({ headless: true });
   const pageErrors = [];
+  const browserLogs = [];
   let passed = 0;
 
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     page.on('pageerror', error => pageErrors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') browserLogs.push(message.text()); });
+    page.on('requestfailed', request => browserLogs.push('REQUEST FAILED: ' + request.url() + ' :: ' + (request.failure()?.errorText || 'unknown')));
     await page.route('https://**/*', async route => {
       const requestUrl = route.request().url();
       if (requestUrl.includes('supabase-js@2')) {
@@ -172,12 +175,19 @@ async function main() {
       await page.locator('#loginPassword').fill(TEST_PASSWORD);
       await page.locator('#loginForm').evaluate(form => form.requestSubmit());
       await page.locator('#appShell').waitFor({ state: 'visible', timeout: 15000 });
-      await page.waitForFunction(() =>
-        document.getElementById('customersTableBody')?.textContent.includes('QA Active Customer'),
-        null,
-        { timeout: 15000 }
-      );
-      assert.equal(await page.locator('#adminEmailBadge').innerText(), TEST_USER);
+      await page.waitForTimeout(1500);
+      const diagnostic = await page.evaluate(() => ({
+        appVisible: !!document.getElementById('appShell') && !document.getElementById('appShell').classList.contains('hidden'),
+        toast: document.getElementById('toast')?.textContent || '',
+        customers: document.getElementById('customersTableBody')?.innerText || '',
+        towers: document.getElementById('towersTableBody')?.innerText || '',
+        adminEmail: document.getElementById('adminEmailBadge')?.textContent || ''
+      }));
+      if (!diagnostic.customers.includes('QA Active Customer')) {
+        throw new Error('Initial Admin data load did not render QA customer. Diagnostics=' + JSON.stringify(diagnostic) +
+          '; pageErrors=' + JSON.stringify(pageErrors) + '; consoleErrors=' + JSON.stringify(browserLogs));
+      }
+      assert.equal(diagnostic.adminEmail, TEST_USER);
     });
 
     await test('customer refresh surfaces a permission error and restores the button', async () => {

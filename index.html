@@ -6418,6 +6418,13 @@ commit;
 
     function fullDateForSms() { const d = new Date(); d.setDate(d.getDate() + 1); return [d.getDate(), d.getMonth() + 1, d.getFullYear()].map((v, i) => String(v).padStart(i === 2 ? 4 : 2, "0")).join("/"); }
 
+    // Shared main-portal date formatter used by SMS templates, reminders and transfer history.
+    function dateForDisplay(value) {
+      const raw = String(value || "").trim();
+      const match = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      return match ? match[3] + "/" + match[2] + "/" + match[1] : raw;
+    }
+
     function applySmsTemplatePreset() {
       const preset = document.getElementById("smsTemplatePreset").value;
       const tplInfo = DLT_TEMPLATES[preset] || DLT_TEMPLATES.CUSTOM;

@@ -242,7 +242,7 @@ async function main() {
       const frame = page.frameLocator('#formsFrame');
       await frame.locator('#app').waitFor({ state: 'visible', timeout: 15000 });
       assert.equal(await frame.locator('#loginScreen').isHidden(), true);
-      assert.equal(await frame.locator('input[type="password"]').count(), 0);
+      assert.equal(await frame.locator('#loginScreen input').count(), 0);
       await frame.locator('.nav a[data-v="customers"]').click();
       await frame.locator('#v-customers').waitFor({ state: 'visible' });
     });

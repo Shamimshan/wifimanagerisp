@@ -179,8 +179,13 @@ async function main() {
       const diagnostic = await page.evaluate(() => ({
         appVisible: !!document.getElementById('appShell') && !document.getElementById('appShell').classList.contains('hidden'),
         toast: document.getElementById('toast')?.textContent || '',
+        loginError: document.getElementById('loginError')?.textContent || '',
         customers: document.getElementById('customersTableBody')?.innerText || '',
         towers: document.getElementById('towersTableBody')?.innerText || '',
+        stateCustomerCount: typeof state !== 'undefined' ? state.customers?.length : 'state-not-visible',
+        stateCustomerNames: typeof state !== 'undefined' ? (state.customers || []).map(c => c.name) : [],
+        supabaseInitialized: typeof supabaseClient !== 'undefined' && !!supabaseClient,
+        tabBusy: window.__tabRefreshBusy || {},
         adminEmail: document.getElementById('adminEmailBadge')?.textContent || ''
       }));
       if (!diagnostic.customers.includes('QA Active Customer')) {
